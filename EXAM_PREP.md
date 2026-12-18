@@ -1,0 +1,748 @@
+# Claude Certified Architect -- Foundations (CCAR-F): Exam Prep Plan
+
+Source of truth: the official **Exam Guide v1.2 (effective December 2026)**, linked from the
+[certification page](https://anthropic-partners.skilljar.com/claude-certified-architect-foundations-certification).
+Before booking, re-check the page for a newer guide version (see Resources).
+
+`EXAM_PREP_RECAP.md` is the topic -> file index for revision. `CURRICULUM.md` is the ML side of the project.
+
+---
+
+## 1. Exam Facts
+
+| | |
+|---|---|
+| Exam code | CCAR-F |
+| Items | 60 scenario-based multiple-choice items |
+| Structure | 4 scenarios, drawn at random from a bank of 6 |
+| Duration | 120 minutes |
+| Passing score | Scaled 720 on a 100-1,000 scale |
+| Score report | Pass/fail, scaled score, percent-correct per domain |
+| Fee | $125 USD (partner discount applied at Pearson checkout) |
+| Validity | 12 months. On-time renewal = free, non-proctored assessment on the Partner Academy. Lapsed = full exam at full fee |
+| Retakes | Wait 14 days after the 1st fail, 30 after the 2nd, 90 after the 3rd. Max 4 attempts per rolling 12 months, fee per attempt |
+| Delivery | Pearson VUE: OnVUE online proctoring or a test centre. Reschedule/cancel up to 1 h before (online) or 48 h before (test centre) |
+| Exam day | Government photo ID; the name must match the registration exactly |
+
+## 2. Domains
+
+| # | Domain | Weight |
+|---|---|---|
+| 1 | Agentic Architecture & Orchestration | 27% |
+| 2 | Tool Design & MCP Integration | 18% |
+| 3 | Claude Code Configuration & Workflows | 20% |
+| 4 | Prompt Engineering & Structured Output | 20% |
+| 5 | Context Management & Reliability | 15% |
+
+## 3. Scenarios (4 of these 6 appear)
+
+| # | Scenario | Primary domains | Closest project work |
+|---|---|---|---|
+| 1 | Customer Support Resolution Agent -- Agent SDK + MCP tools (`get_customer`, `lookup_order`, `process_refund`, `escalate_to_human`), 80%+ first-contact resolution | 1, 2, 5 | Days 8-9, 22, 26-27 |
+| 2 | Code Generation with Claude Code -- slash commands, CLAUDE.md, plan mode vs direct execution | 3, 5 | Days 11-14, 30 |
+| 3 | Multi-Agent Research System -- coordinator + search / document-analysis / synthesis / report subagents, cited reports | 1, 2, 5 | Days 3-4, 20, 23, 25 |
+| 4 | Developer Productivity with Claude -- Agent SDK, built-in tools, MCP servers | 2, 3, 1 | Days 9, 26, 28 |
+| 5 | Claude Code for CI/CD -- automated review, test generation, PR feedback, few false positives | 3, 4 | Days 14, 19, 29 |
+| 6 | Structured Data Extraction -- JSON schema, validation, edge cases, downstream integration | 4, 5 | Days 17-18, 24 |
+
+## 4. Scope
+
+**Explicitly in scope:**
+- Claude Code CLI: `-p`/`--print`, `--output-format json`, `--json-schema`
+- Claude API: `tool_use` with JSON schemas, `tool_choice` (`"auto"`, `"any"`, forced), `stop_reason`, `max_tokens`, system prompts
+- Message Batches API: 50% cost saving, up to 24 h window, `custom_id`, polling, no multi-turn tool calling
+- JSON Schema: required vs optional, enums, nullable fields, `"other"` + detail string, strict mode
+- Pydantic validation and validation-retry loops
+- Built-in tools: Read, Write, Edit, Bash, Grep, Glob
+- Few-shot prompting, prompt chaining
+- Context windows: token budgets, progressive summarisation, lost-in-the-middle, scratchpad files, **sliding windows, tool-definition size**
+- Sessions: resumption, `fork_session`, named sessions, context isolation
+- Confidence: field-level scores, calibration on labelled sets, stratified sampling
+- Agentic loops, multi-agent orchestration, subagent context, crash recovery via manifests
+- Tool and MCP design: descriptions, splitting vs consolidating tools, naming, **resources for catalogues, tools for actions**
+- MCP configuration: project vs user scope, env var expansion, several servers at once
+- Error handling: structured errors, transient / validation / business / permission, local recovery before escalation
+- Escalation: explicit criteria, honouring the customer's request, policy gaps
+- CLAUDE.md hierarchy, `@import`, `.claude/rules/` globs
+- **Claude Code enforcement and CI/CD controls: settings permissions, hooks, turn and spend limits, system-prompt flags, REVIEW.md**
+- Commands and skills (scope, `context: fork`, `allowed-tools`, `argument-hint`); plan mode vs direct execution
+- Iterative refinement: input/output examples, test-driven iteration, interview pattern
+- Human review workflows; information provenance
+
+**Out of scope:** fine-tuning or training models; API authentication, billing, account management;
+language/framework detail beyond tool and schema config; deploying or hosting MCP servers; Claude's
+internals, training, RLHF or Constitutional AI; embeddings and vector databases; computer use;
+**vision/image analysis; streaming / server-sent events**; rate limits, quotas, pricing maths; OAuth
+and key rotation; cloud-provider specifics; benchmarking; prompt caching beyond knowing it exists;
+token-counting algorithms.
+
+> Project features such as Vision or streaming in `CURRICULUM.md` Phase 6 are portfolio work, not exam prep.
+
+---
+
+## 5. Progress
+
+| Week | Days | Focus | Status |
+|---|---|---|---|
+| 1 | 1-5 | Agentic loops, multi-agent orchestration | `[DONE]` (Day 1 script not yet run) |
+| 2 | 6-10 | Hooks, sessions, tool design, MCP | `[DONE]` |
+| 3 | 11-15 | Claude Code configuration, CI, Batch API | `[DONE]` |
+| 4 | 16-20 | Prompt engineering, structured output | `[DONE]` |
+| 5 | 21-25 | Context management and reliability (Domain 5) | `[NEXT]` |
+| 6 | 26-30 | Gap closure: uncovered task statements and v1.2 additions | `[ ]` |
+| 7 | 31-36 | Official samples, mock exams, final review | `[ ]` |
+
+### Task statement coverage
+
+`Y` = covered, `~` = partly covered (the remaining part is scheduled), `-` = not yet covered.
+
+| Task | Statement | Days | Status |
+|---|---|---|---|
+| 1.1 | Agentic loops for autonomous task execution | 1, 2 | Y |
+| 1.2 | Multi-agent systems with coordinator-subagent patterns | 3, 4 | Y |
+| 1.3 | Subagent invocation, context passing, spawning | 3, 4 -> 26 | ~ Agent SDK `AgentDefinition` / `Task` not built |
+| 1.4 | Multi-step workflows with enforcement and handoff | 27 | - |
+| 1.5 | Agent SDK hooks for tool call interception and data normalisation | 6 -> 27 | ~ Claude Code hooks only |
+| 1.6 | Task decomposition strategies | 20 | Y |
+| 1.7 | Session state, resumption, forking | 7 -> 26 | ~ named sessions, stale context |
+| 2.1 | Tool interfaces with clear descriptions and boundaries | 8, 20 | Y |
+| 2.2 | Structured error responses for MCP tools | 8, 9 | Y |
+| 2.3 | Distribute tools across agents, configure `tool_choice` | 17 -> 28 | ~ tool distribution |
+| 2.4 | Integrate MCP servers into Claude Code and agents | 9 -> 28 | ~ MCP resources, user scope |
+| 2.5 | Built-in tools (Read, Write, Edit, Bash, Grep, Glob) | 28 | - |
+| 3.1 | CLAUDE.md hierarchy, scoping, modular organisation | 11 -> 29 | ~ permissions vs hooks vs CLAUDE.md |
+| 3.2 | Custom slash commands and skills | 12, 13 | Y |
+| 3.3 | Path-specific rules | 11 | Y |
+| 3.4 | Plan mode vs direct execution | 14 | Y |
+| 3.5 | Iterative refinement techniques | 30 | - |
+| 3.6 | Claude Code in CI/CD | 14 -> 29 | ~ turn/spend limits, system-prompt flags, REVIEW.md |
+| 4.1 | Explicit criteria to improve precision | 16 | Y |
+| 4.2 | Few-shot prompting | 16 | Y |
+| 4.3 | Structured output with tool use and JSON schemas | 17 | Y |
+| 4.4 | Validation, retry and feedback loops | 18 | Y |
+| 4.5 | Batch processing strategies | 15, 19 | Y |
+| 4.6 | Multi-instance and multi-pass review | 19 | Y |
+| 5.1 | Preserve critical information across long interactions | 21 | - |
+| 5.2 | Escalation and ambiguity resolution | 22 | - |
+| 5.3 | Error propagation across multi-agent systems | 23 | - |
+| 5.4 | Context in large codebase exploration | 25 | - |
+| 5.5 | Human review workflows, confidence calibration | 24 | - |
+| 5.6 | Information provenance in multi-source synthesis | 25 | - |
+
+### Open project items
+- Run `agents/loop_basics.py` once (Day 1).
+- `agents/hook_guard_path.py` exits with code 1 and prints to stdout, so it does **not** block. Fix on Day 29.
+- `agents/hyperparam_advisor.py` calls `sys.stdout.reconfigure()` before its imports (5x flake8 E402). Move it after the imports, as `image_eval_loop.py` does.
+- `InstructionsLoaded` experiment (`CLAUDE_AND_RULES.md` section 8): `nested_traversal` and `compact` loads not observed yet.
+
+---
+
+## 6. Study Log and Plan
+
+Each day: **Built** (files), **Know** (exam facts), **Observed** (what the real runs showed),
+**Anti-patterns**. Practice = 10 Claude-generated scenario questions unless stated.
+
+### Week 1 -- Agentic Loops + Multi-Agent Orchestration `[DONE]`
+
+#### Day 1 -- Minimal agentic loop (1.1) `[DONE]`, script not yet run
+**Built:** `agents/loop_basics.py` (one `add_numbers` tool), `agents/agents_docs/loop_basics_explanation.md`.
+
+**Know:**
+- Continue while `stop_reason == "tool_use"`; any other value ends the loop. `end_turn` and
+  `stop_sequence` are normal finishes; `max_tokens` (truncated) and `refusal` (declined) also end it,
+  and the app may want to handle them separately.
+- Never decide termination by parsing the assistant's text.
+- Iteration caps are a safety backstop, not the primary stopping mechanism.
+
+**Expected run:** a call that needs the tool gives `tool_use` then `end_turn`; a call that doesn't
+gives `end_turn` immediately.
+
+#### Day 2 -- Real tools: PSNR and SSIM (1.1) `[DONE]`
+**Built:** `agents/image_eval_loop.py` -- `evaluate_psnr` / `evaluate_ssim` wrap `src/metrics.py`.
+
+**Know:**
+- A tool definition has `name`, `description`, `input_schema`.
+- The loop is a fixed pattern; what changes per agent is tools, system prompt and context.
+- `execute_tool(tool_name, tool_input)` receives `block.name` / `block.input`; the result goes back as a
+  string (`json.dumps` for dicts) in a `tool_result` block.
+- Message order per round: user -> assistant (`tool_use` blocks) -> user (`tool_result` blocks).
+
+**Observed (pair 0000.png, noise_std=30):** Claude called both tools in one response (parallel tool
+calls). PSNR 18.73 dB, SSIM 0.14 -- both "poor".
+
+**Project note:** on Windows, `sys.stdout.reconfigure(encoding="utf-8")` (after the imports) avoids
+crashes when Claude's output contains emoji.
+
+#### Days 3-4 -- Coordinator + subagents (1.2, 1.3) `[DONE]`
+**Built:** `agents/coordinator.py` (diagram: `agents/agents_docs/coordinator_BD.md`). Coordinator with
+two delegation tools; Dataset Checker (file exists, image info) and Model Evaluator (PSNR, SSIM)
+subagents; one shared `run_agentic_loop()`.
+
+**Know:**
+- Hub-and-spoke: the coordinator routes all communication, error handling and information flow.
+- Subagents get only task-relevant context, passed explicitly in their prompt. They never inherit the
+  coordinator's history.
+- Parallel subagents = several delegation (`Task`) calls in **one** coordinator response.
+- In the Agent SDK, `"Task"` must be in the coordinator's `allowedTools` or it cannot spawn subagents
+  (see `TaskTool.md`).
+- Keep each agent's tool set small and role-specific.
+
+**Observed:** coordinator 3 iterations (check -> evaluate -> synthesise); Dataset Checker 3 (parallel
+calls, then `end_turn`); Model Evaluator 2. Subagents never saw coordinator messages.
+
+**Anti-patterns:** passing the full coordinator history to subagents; checking assistant text to end a loop.
+
+#### Day 5 -- Practice: Domain 1 `[DONE]`
+
+### Week 2 -- Hooks, Sessions, Tool Design, MCP `[DONE]`
+
+#### Day 6 -- Hooks: deterministic enforcement (1.5, 3.1) `[DONE]`
+**Built:** `.claude/settings.json` -- `PostToolUse` logger (`agents/hook_logger.py` ->
+`agents/tool_call_log.txt`), `PreToolUse` path guards via `agents/hook_guard_path.py` (Write/Edit on
+`C:\Program Files`, Read on `C:\ProgramData`), `InstructionsLoaded` logger. Reference: `Hooks.md`.
+
+**Know:**
+- Hooks are deterministic; prompt instructions are probabilistic. Business rules that must hold use hooks.
+- Hooks run in the harness, outside the model and its message history.
+- `matcher`: `"*"` / empty = all tools; plain names = exact match, `|` lists several (`"Edit|Write"`);
+  any other character makes it a regex (`"mcp__image-enhancer__.*"`).
+- Exit codes: `0` = proceed; `2` = block, **stderr** goes to Claude; any other code = non-blocking
+  error, the action still runs. A `PreToolUse` hook can also block with JSON
+  (`permissionDecision: "deny"` + reason).
+- A blocked call reaches Claude as a tool error, not a crash.
+- `PostToolUse` cannot prevent the call (the tool already ran). It can feed back to Claude, and in the
+  Agent SDK it can transform the tool result before the model sees it (Day 27).
+- Claude Code hooks fire for Claude Code's own tools, including MCP tools (`mcp__<server>__<tool>`).
+  They do **not** fire for tool calls inside your own API scripts -- enforce those in your own
+  `execute_tool` or with Agent SDK hooks.
+
+**Observed:** the log captured `Write`, `TodoWrite`, `Edit`, `Bash`; the API-level tool calls inside
+`coordinator.py` did not appear.
+
+**Anti-patterns:** critical rules only in the system prompt; using `raise` or exit 1 to block (the
+harness reads exit code 2 only); expecting `PostToolUse` to block.
+
+#### Day 7 -- Session management (1.7) `[DONE]`
+**Built:** `agents/session_demo.py` (modes `start`, `resume`, `fork`), `agents/agents_docs/Session.md`.
+
+**Know:**
+- A session is the message list: resume = reload it; fork = copy it and diverge.
+- Resume gives the exact history, not a summary.
+- Claude Code CLI: `--resume <id or name>` resumes that session; bare `--resume` opens a picker;
+  `--continue` / `-c` loads the most recent session in the current directory (it skips `-p` and
+  Agent SDK sessions); `--fork-session` (with `--resume` or `--continue`) creates a new session ID and
+  leaves the original untouched.
+- Serialise SDK content blocks with `.model_dump()` before storing them as JSON.
+
+**Observed:** `start` saved 3 messages after step 1 (16 -> 32). `resume` continued 32 -> 42 -> 6.4807
+without re-running step 1. `fork` from the same 3 messages produced 3210 -> 566.5686; the main session
+stayed at 3 messages, the fork had 9.
+
+**Anti-patterns:** relying on "most recent session" in pipelines (use an explicit ID or name);
+re-summarising by hand when the exact history can be resumed.
+
+#### Day 8 -- Tool descriptions + structured errors (2.1, 2.2) `[DONE]`
+**Built:** `agents/image_eval_loop.py` -- rewritten descriptions, file-not-found / shape-mismatch / NaN
+guards, 5 error tests.
+
+**Know:**
+- Descriptions are the main input to tool selection. Five parts: what it does (with thresholds);
+  input format; a concrete example with its return value; edge cases; when **not** to use it (name
+  the alternative tool).
+- Structured error: `isError`, `errorCategory`, `isRetryable`, plus a human-readable
+  description/context.
+- Guide error categories: **transient** (timeouts, service unavailable -> retryable),
+  **validation** (bad input), **business** (policy violation -> `retriable: false` plus a
+  customer-friendly explanation), **permission**. The project's tools use finer labels (`not_found`,
+  `invalid_input`, `processing_error`); on the exam, think in the guide's four.
+- Access failure (`isError: true`) vs valid empty result (`isError: false`, no data) -- never conflate.
+- Too many tools (e.g. 18 instead of 4-5) degrades selection.
+
+**Observed:** all 5 tests pass -- missing file -> `not_found`, not retryable; 64x64 vs 128x128 ->
+`invalid_input`, not retryable, both shapes in the context; NaN tensors make `psnr()` return `nan`, so
+the `math.isnan` guard returns a non-retryable `processing_error`.
+
+**Anti-patterns:** bare exception strings; `isError: false` on an access failure; `isRetryable: true`
+for bad input.
+
+#### Day 9 -- MCP integration (2.2, 2.4) `[DONE]`
+**Built:** `agents/mcp_server.py` (FastMCP, stdio) exposing `get_psnr`, `get_ssim`,
+`get_training_status`, `suggest_hyperparams` (later `get_recent_history`), each with the Day 8
+description and error format; `.mcp.json`; `agents/mcp_test_agent.py`; `MCP_simple_example.md`,
+`MCP_deep_dive.md`.
+
+**Know:**
+- Scopes: **project** = `.mcp.json` at the repo root, committed, shared; **user** = `~/.claude.json`,
+  personal, all projects; **local** (the default for `claude mcp add`) = `~/.claude.json` under this
+  project's path, personal. Same name in several scopes: no error, the highest-precedence definition
+  is used whole (local > project > user).
+- Secrets: `${VAR}` or `${VAR:-default}` expansion in `.mcp.json`, never literal tokens.
+- Transports: `stdio` (local process), `http` (remote, recommended); `sse` is deprecated.
+- Tools from all configured servers are discovered at connection time and available together.
+
+**Observed:** `get_psnr` / `get_ssim` on pair 0000 -> 18.7343 dB / 0.1442 ("poor");
+`get_training_status` read `outputs/last_checkpoint.pth` (epoch 30, best PSNR 30.6709);
+`suggest_hyperparams` -> `on_track`; missing files -> `not_found`, not retryable.
+
+**Project notes:** `@mcp.tool()` returns the original function, so it can be unit-tested directly.
+FastMCP serialises results into `TextContent`; the client reads `json.loads(result.content[0].text)`.
+
+**Anti-patterns:** a client that skips the `isError` check and assumes every call succeeded; literal
+secrets in `.mcp.json`.
+
+#### Day 10 -- Practice: Domains 1-2 `[DONE]`
+20/20 (10 Domain 2, 10 mixed). Points worth keeping:
+- A subagent's internal iterations don't count against the coordinator's budget; only its final
+  result returns.
+- Conditional hooks (e.g. env-var-gated path blocks) are a more realistic exam pattern than blanket
+  blocks.
+
+### Week 3 -- Claude Code Configuration + CI/CD `[DONE]`
+
+#### Day 11 -- CLAUDE.md hierarchy + rules (3.1, 3.3) `[DONE]`
+**Built:** root `CLAUDE.md` split into `.claude/rules/` (`conventions.md`, `linting.md` -> `**/*.py`;
+`diagrams.md` -> `**/*.md`; `github-workflow.md` unscoped; later `skill-frontmatter.md`), plus
+`src/CLAUDE.md` and `scripts/CLAUDE.md`. Reference: `CLAUDE_AND_RULES.md`.
+
+**Know:**
+- Levels: user (`~/.claude/CLAUDE.md`, not shared), project (`./CLAUDE.md` or `.claude/CLAUDE.md`,
+  shared via git), directory (subdirectory `CLAUDE.md`). Files are additive; the more specific one
+  wins on conflict.
+- `.claude/rules/*.md` are auto-discovered. With no `paths:` they load at launch; with `paths:` globs
+  they load only when Claude works with a matching file.
+- Directory `CLAUDE.md` files load on demand, when Claude works in that directory.
+- `@import` organises a file but loads the imported file at launch unconditionally, so it saves no
+  context. Context is saved by `paths:` rules and directory files.
+- Glob rules beat directory files for conventions spread across the tree (e.g. all test files).
+- Diagnosing "a teammate doesn't get the instructions": they are in user-level, not project-level, config.
+- Guide answer for "which memory files are loaded?": `/memory`. In practice `/context` shows
+  launch-time files and their tokens, and the `InstructionsLoaded` hook traces lazy loads.
+
+**Distractor (missed in Day 15 practice):** "`@import` is the only way to force a rule to load at
+launch" -- false; a rule file without `paths:` already does. Watch for "true fact, false exclusivity".
+
+#### Day 12 -- Custom slash commands (3.2) `[DONE]`
+**Built:** `.claude/commands/verify.md` -- `/verify [lint|dataset|augmentation|smoke|<file>]`, fixed
+run order, dataset failure skips augmentation, PASS/FAIL/SKIP summary.
+
+**Know:**
+- Project commands in `.claude/commands/` are shared via git; user commands in `~/.claude/commands/`
+  are personal.
+- A command is a prompt template; arguments arrive as `$ARGUMENTS` plain text.
+- `argument-hint` only shows a usage hint; `[...]` optional / `<...>` required is convention only.
+
+**Observed:** command files are picked up at session start -- a file created mid-session works only in
+the next session. In a fresh session the project `/verify` took precedence over the built-in one.
+
+#### Day 13 -- Skills with forked context (3.2) `[DONE]`
+**Built:** `.claude/skills/review-model/SKILL.md` -- `context: fork`,
+`allowed-tools: Read, Grep, Glob, Write(outputs/*.csv)`; checks `src/model.py` and
+`src/checkpoint.py` against the code conventions; writes `outputs/review_results.csv` from
+`assets/review_results_template.csv`.
+
+**Know:**
+- `SKILL.md` frontmatter: `context: fork` (isolated sub-agent context), `agent` (which agent type runs
+  the fork, e.g. `Explore`), `allowed-tools`, `argument-hint`.
+- `context: fork` works for commands too. Choose a skill for progressive disclosure (`references/`,
+  `scripts/`, `assets/` loaded lazily), `user-invocable: false`, or a multi-file package.
+- Skills = on-demand workflows; CLAUDE.md = always-loaded universal standards.
+- Personal variants go in `~/.claude/skills/` under a different name, so teammates are unaffected.
+
+**Observed:** like commands, a new skill -- or an edit to `SKILL.md` -- took effect only in the next
+session. `/context` before and after -- the main context grew only by the final result. A
+deliberate `bias=True` at `src/model.py:30` was flagged FAIL with the right reason; reverting gave
+10/10 PASS. Overwriting an existing CSV still asked for approval despite the scoped `Write`
+permission; the skill failed safe and left the file untouched.
+
+#### Day 14 -- Plan mode + headless CLI (3.4, 3.6) `[DONE]`
+**Built:** plan for the Phase 5.3 inference script (`~/.claude/plans/refactored-wobbling-torvalds.md`);
+`PlanMode.md`; `CI_headless_notes.md` (real `claude -p` runs).
+
+**Know:**
+- Plan mode: large or multi-file changes, several valid approaches, architectural decisions. Direct
+  execution: simple, well-scoped changes (a single-file fix with a clear stack trace). Common
+  combination: plan to investigate, then execute directly.
+- The Explore subagent isolates verbose discovery and returns a summary.
+- `-p` / `--print` = non-interactive (no hang waiting for input).
+- `--output-format text | json | stream-json`. The JSON envelope has `result`, `session_id`,
+  `total_cost_usd`, usage, `is_error`, `permission_denials` and a CLI-level `stop_reason` (a different
+  layer from the Messages API field).
+- `--json-schema` puts the validated result in `structured_output`. Check that it exists and that
+  `is_error` is false before using it.
+- `--permission-mode`: `default`, `acceptEdits`, `plan`, `auto`, `dontAsk`, `bypassPermissions`.
+  `acceptEdits` auto-approves file edits, not arbitrary commands; pre-approve commands with
+  `--allowedTools "Bash(flake8 *)"`.
+- Headless `--permission-mode plan` = an unattended "propose without writing" job. Implement an
+  approved plan in a fresh run that is given the (possibly human-edited) plan file; don't `--resume`
+  the planning session.
+- Plan files live in `~/.claude/plans/<slug>.md` and persist after the session.
+
+**Observed:** without permission, headless runs stop cleanly with `permission_denials` populated (no
+hang); `acceptEdits` still denied `flake8` under Bash. A plan-mode rejection can be a real change
+request or just a question -- the harness doesn't tell them apart.
+
+#### Day 15 -- Batch API + practice (4.5) `[DONE]`
+**Built:** `agents/batch_eval_demo.py` (10 requests, `custom_id="pair-0000".."pair-0009"`, poll, match
+results), `BatchAPI.md`.
+
+**Know:**
+- 50% cost saving; up to 24 h to process; no webhook -- poll `processing_status`.
+- Each request = `custom_id` + normal Messages params; streaming is rejected; no multi-turn tool
+  calling inside a request.
+- Not for blocking work (pre-merge checks, CI gates); use it for non-blocking work such as a nightly
+  evaluation.
+
+**Observed:** batch of 10 -> 10/10 succeeded in about 75 s. Results came back **out of order**
+(`pair-0008` first) -- `custom_id` matching is mandatory.
+
+**Practice:** 9/10 -- the miss was the `@import` exclusivity distractor (Day 11).
+
+### Week 4 -- Prompt Engineering + Structured Output `[DONE]`
+
+#### Day 16 -- Explicit criteria + few-shot (4.1, 4.2) `[DONE]`
+**Built:** `agents/hyperparam_advisor.py` -- async agentic loop whose tools run over MCP stdio; adds
+`get_recent_history(n)` to `mcp_server.py`; `ExplicitCriteria_FewShot.md`.
+
+**Know:**
+- Explicit, checkable criteria ("val_psnr gain < 0.1 dB over 3 epochs AND val_loss not rising ->
+  `reduce_lr`") raise precision; vague instructions ("be conservative") don't.
+- Criteria only work if a tool returns the raw numbers to check them against, not just a verdict or a
+  single latest value.
+- 2-4 targeted few-shot examples; show the **reasoning** for ambiguous cases, not just the label.
+- When two signals can disagree (the advisor's 0.1 dB rule vs `suggest_hyperparams`' 0.05 dB rule), the
+  prompt must say how to handle it (here: name the mismatch).
+
+**Observed:** the real checkpoint gave `on_track` (+2.22 dB over 3 epochs). A decelerating-but-still-
+improving synthetic curve was called `on_track` with an explicit reference to the "still improving"
+example -- the reasoning examples work. A flat curve gave `reduce_lr`; a diverging one gave
+`increase_augmentation`.
+
+#### Day 17 -- Structured output: tool use, JSON schema, `tool_choice` (4.3, 2.3) `[DONE]`
+**Built:** `agents/quality_reporter.py` (metrics computed locally, then one forced
+`report_image_quality` call); `agents/tool_choice_experiments.py`; `StructuredOutput_ToolChoice.md`.
+
+**Know:**
+- `tool_choice`: `"auto"` (may answer in text), `"any"` (must call a tool, model picks which),
+  `{"type": "tool", "name": ...}` (must call that tool).
+- Action tool (run it to get the output) vs structured-output tool (`tool_use.input` **is** the
+  answer). A `tool_use` block is a request, never a result.
+- Schema rules: `required` is a top-level array beside `properties`; a tool has only `name`,
+  `description`, `input_schema` (no output schema); `enum` goes with `"type": "string"`. Optional = left
+  out of `required`; nullable = the type allows `null`, so the model can say "absent" instead of
+  inventing a value; `"other"` + a detail string keeps enums extensible; strict mode removes syntax
+  errors.
+- Schemas guarantee **structure, not semantics** (e.g. line items that don't sum to the total still pass).
+- If `max_tokens` truncates a forced call, a complete `tool_use` block may not exist.
+
+**Observed:** pair 0000 -> 18.7343 dB, 0.1442, verdict "poor". Forced `get_psnr` on a weather question
+fired anyway with made-up arguments; `"any"` picked the zero-argument `get_training_status`; `"auto"`
+answered in plain text. A prompt claiming 12.4 dB / 0.11 were "outstanding" still got "poor" --
+thresholds in the tool description resisted the framing. A hand-built
+`{"psnr_db": 12.4, "ssim": 0.11, "verdict": "excellent"}` passed `jsonschema.validate`.
+
+#### Day 18 -- Validation, retry, feedback loops (4.4) `[DONE]`
+**Built:** `validate()` + capped retry loop in `quality_reporter.py`.
+
+**Know:**
+- Retry with the **specific** error: the failed values and the violated rule, not "invalid, try again".
+- Retries fix format and consistency errors; they can't fix information missing from the source.
+- Cap retries and give a clear terminal error. Success and terminal failure return different shapes,
+  so the caller checks `isError` first.
+- Fields used for failure tracking (`detected_pattern`) come from a deterministic check, not the
+  model's self-assessment.
+- Self-correction designs: extract `calculated_total` beside `stated_total` and flag mismatches.
+
+**Observed (mocked Claude):** wrong verdict -> retry prompt with the values and expected tier ->
+corrected on attempt 2 (`detected_pattern: "none"`). Never-correcting model -> exactly 3 calls, then
+`isError: true`, `processing_error`, `detected_pattern: "verdict_too_optimistic"`.
+
+**Anti-patterns:** generic retry prompts; uncapped retries; self-reported confidence as the audit signal.
+
+#### Day 19 -- Batch strategy + multi-instance / multi-pass review (4.5, 4.6) `[DONE]`
+**Built:** `select_failed_requests()` + `resubmit_failed()` in `batch_eval_demo.py`; an independent
+review of a real advisor verdict.
+
+**Know:**
+- Result types: `succeeded`, `errored`, `canceled`, `expired` (the last three aren't billed). Resubmit
+  `expired`, `canceled` and transient errors unchanged, matched by `custom_id`;
+  `invalid_request_error` must be fixed first, never blindly resubmitted.
+- Most batches finish within an hour, but only 24 h is guaranteed and expirations rise under load. For
+  an SLA of S hours, submit early enough to leave time to resubmit failures (e.g. a 30 h SLA leaves 6 h).
+- Self-correction chains (draft -> critique -> refine) improve output. **Auditing** a decision needs an
+  independent instance that sees only the final output, not the generator's reasoning.
+- Multi-pass review: per-file local passes plus a separate cross-file integration pass.
+- Project split: sync API for pre-merge checks; batch for nightly evaluation.
+
+**Observed:** the advisor said `on_track` and dismissed an epoch-29 spike as "atypical". An isolated
+reviewer (raw metrics + criteria + verdict only) agreed "with reservations": val_loss x6, val_psnr
+-6 dB, val_ssim 0.74 -> 0.63 -- instability that the 3-way taxonomy has no category for.
+
+#### Day 20 -- Task decomposition + review (1.6, 2.1) `[DONE]`
+**Built:** `TaskDecomposition.md`.
+
+**Know:**
+- Prompt chaining (fixed sequence, set at design time) suits predictable multi-aspect reviews; dynamic
+  decomposition (the plan adapts to what each step finds) suits open-ended investigation.
+- Open-ended tasks: map the structure, find high-impact areas, then a prioritised plan that adapts.
+- Delegation mechanics and decomposition strategy are independent. `coordinator.py` delegates but is a
+  fixed chain, only because of its numbered system prompt. Distractor: "it uses subagents, therefore
+  it is dynamic".
+- Overlapping tools (`analyze_content` vs `analyze_document`) confuse selection; `get_psnr` /
+  `get_ssim` avoid it with distinct metrics, units and thresholds in their descriptions.
+
+**Practice:** 10 Domain 4 questions, wrong answers traced to their task statements.
+
+---
+
+### Week 5 -- Context Management & Reliability (Domain 5) `[NEXT]`
+
+#### Day 21 -- Long-interaction context (5.1) `[ ]`
+**Know:**
+- Progressive summarisation loses numbers, percentages, dates and stated expectations.
+- Lost in the middle: start and end of a long input are used reliably; the middle may be missed. Put
+  key findings first and use explicit section headers.
+- Tool results pile up in context out of proportion to their relevance (40+ fields when 5 matter):
+  trim to the relevant fields before they accumulate.
+- Each API request must carry the full conversation history.
+- **Sliding windows** over history and retrieved results, and the context that **tool definitions**
+  consume.
+- Case facts block: transactional facts (amounts, dates, IDs, statuses) kept in every prompt, outside
+  the summarised history, never re-summarised. For multi-issue sessions, keep structured per-issue data
+  in a separate layer.
+- Subagents return structured facts plus metadata (dates, sources, method), not long reasoning, when
+  the downstream budget is tight.
+
+**Build:** Phase 6.4 `agents/experiment_logger.py` -- a multi-turn loop with a case facts block (run
+id, best epoch, best PSNR/SSIM, loss trend) re-sent verbatim each turn, separate from a sliding window
+of recent turns. Trim `get_training_status` output to the fields the logger needs.
+
+**Done when:** after 5+ turns the case facts are byte-identical to turn 1; with the block removed
+(test only), recall of an early number visibly degrades.
+
+#### Day 22 -- Escalation and ambiguity (5.2) `[ ]`
+**Know:**
+- Valid triggers: the customer asks for a human (honour it immediately, no investigation first);
+  policy is ambiguous or silent on the request; no meaningful progress.
+- If the issue is in scope, acknowledge frustration and offer to resolve; escalate if the customer
+  repeats the request.
+- Sentiment and self-reported confidence are not reliable complexity signals.
+- Several matches -> ask for another identifier; never pick heuristically.
+- Put explicit escalation criteria with few-shot examples in the system prompt.
+
+**Build:** add an `escalate` verdict to `hyperparam_advisor.py` -- a numeric divergence threshold
+(e.g. val_loss rising N epochs in a row by more than X%) checked against `get_recent_history`; milder
+divergence stays `increase_augmentation`. 2-3 few-shot examples on each side of the line.
+
+**Done when:** a synthetic run diverging below the threshold returns `increase_augmentation`, and one
+above it returns `escalate`.
+
+#### Day 23 -- Error propagation across agents (5.3) `[ ]`
+**Know:**
+- Structured error context = failure type, what was attempted, partial results, alternatives. It lets
+  the coordinator choose a recovery.
+- Generic statuses ("search unavailable") hide that context.
+- Both are anti-patterns: suppressing errors as empty success, and killing the whole workflow on one
+  failure.
+- Subagents recover locally from transient errors and propagate only what they can't fix, with partial
+  results.
+- Synthesis output carries coverage annotations: which findings are well supported, which areas have
+  gaps.
+
+**Build:** in `coordinator.py`, make the Dataset Checker return the structured error context on a
+simulated failure; the synthesis step adds a coverage note ("dataset check unavailable; verdict based
+on model evaluation only").
+
+**Done when:** a simulated subagent failure ends with partial results and an explicit coverage gap (no
+crash, no false confidence), and a genuine empty result is never reported as a failure.
+
+#### Day 24 -- Human review and confidence calibration (5.5) `[ ]`
+**Know:**
+- Aggregate accuracy (e.g. 97%) can hide a bad document type or field: break results down by segment
+  before reducing human review.
+- Stratified random sampling of high-confidence outputs measures error rates and finds new error patterns.
+- Field-level confidence must be calibrated on a labelled validation set before it routes review.
+- Route low-confidence or contradictory-source cases to humans first; reviewer time is scarce.
+
+**Build:** split the sample dataset by category (e.g. noise level); report PSNR/SSIM per category next
+to the aggregate; stratified sample per category.
+
+**Done when:** at least one category is visibly worse than the aggregate suggests.
+
+#### Day 25 -- Codebase context, provenance, Week 5 review (5.4, 5.6) `[ ]`
+**Know (5.4):**
+- Long sessions degrade: answers drift to "typical patterns" instead of the specific classes found earlier.
+- Scratchpad files persist key findings across context boundaries.
+- Subagents (e.g. "find all test files") isolate verbose exploration; summarise one phase before
+  spawning the next.
+- Crash recovery: each agent exports state to a known location; the coordinator loads a manifest on
+  resume and injects it into the prompts.
+- `/compact` reclaims context during long exploration.
+
+**Know (5.6):**
+- Summaries lose attribution unless claim-source mappings (URL, document, excerpt) travel with every claim.
+- Conflicting figures from credible sources: keep both, annotated with their sources; let the
+  coordinator reconcile.
+- Carry publication or collection dates so time differences aren't read as contradictions.
+- Separate well-established from contested findings; match the format to the content (tables for
+  financial data, prose for narrative, lists for technical findings).
+
+**Build:** `agents/agents_docs/ContextMgmt_Provenance.md` -- where this project already uses
+scratchpads and the Explore subagent, and why. Add claim-source annotation to `coordinator.py`'s
+synthesis (each fact names the subagent it came from).
+
+**Practice:** 10 Domain 5 questions; trace every miss to its task statement.
+
+---
+
+### Week 6 -- Gap Closure `[ ]`
+
+#### Day 26 -- Agent SDK coordinator + sessions (1.3, 1.7) `[ ]`
+**Know:**
+- `AgentDefinition`: description, system prompt and tool restrictions per subagent type.
+- `"Task"` in the coordinator's `allowedTools` is required to spawn subagents (newer SDK versions name
+  the tool `Agent`; the exam says `Task`).
+- Subagents share no memory between invocations: pass prior findings in full in the prompt, with
+  content separated from metadata (source, document, page).
+- Coordinator prompts state goals and quality criteria, not step-by-step procedures.
+- Iterative refinement: the coordinator checks the synthesis for gaps, re-delegates targeted queries,
+  and re-runs synthesis until coverage is enough.
+- Sessions: `--resume <session-name>` for named investigations; `fork_session` to branch from a shared
+  baseline; after files change, tell the resumed agent what changed; if earlier tool results are
+  stale, a new session with a structured summary beats resuming.
+
+**Build:** `agents/sdk_coordinator.py` -- `coordinator.py` rebuilt on the Claude Agent SDK with two
+`AgentDefinition`s, parallel spawning, explicit context passing. Resume it by session, then fork it.
+
+#### Day 27 -- Enforcement, hooks, handoff (1.4, 1.5) `[ ]`
+**Know:**
+- Prompt instructions have a non-zero failure rate. When order must be guaranteed (identity check
+  before a refund), use a programmatic prerequisite gate.
+- Agent SDK `PreToolUse` hooks block policy-violating calls (e.g. refunds over $500) and redirect to
+  another workflow (human escalation).
+- `PostToolUse` hooks normalise mixed formats from different tools (Unix timestamps, ISO 8601, numeric
+  status codes) before the model sees them.
+- Escalation handoff = structured summary (customer ID, root cause, amount, recommended action) for a
+  human who can't see the transcript.
+- Multi-concern requests: split into items, investigate in parallel with shared context, synthesise
+  one resolution.
+
+**Build:** in `sdk_coordinator.py`, add a gate that blocks model evaluation until the Dataset Checker
+has verified the pair; a threshold block that redirects to an escalation path; a `PostToolUse` hook
+that normalises timestamps/status values; a structured handoff summary.
+
+#### Day 28 -- Tool distribution, MCP resources, built-in tools (2.3, 2.4, 2.5) `[ ]`
+**Know:**
+- Give each agent only its role's tools; out-of-role tools get misused (a synthesis agent searching
+  the web). Allow narrow cross-role tools for frequent needs (`verify_fact`) and route complex cases
+  through the coordinator.
+- Replace generic tools with constrained ones (`fetch_url` -> `load_document` that validates URLs).
+- Forced `tool_choice` to make a specific tool run first (`extract_metadata`), then continue in later
+  turns; `"any"` to guarantee a tool call.
+- MCP resources expose catalogues (issue summaries, doc trees, DB schemas) so the agent doesn't
+  explore with tool calls. Resources for content, tools for actions.
+- Prefer community MCP servers for standard integrations (Jira); build custom ones for team-specific
+  workflows. Detailed descriptions stop the agent preferring Grep over a better MCP tool.
+- Shared servers in project `.mcp.json` with `${TOKEN}` expansion; personal or experimental servers in
+  user `~/.claude.json`.
+- Built-in tools: Grep searches **content** (callers, error messages, imports); Glob matches **paths**
+  (`**/*.test.tsx`); Read/Write = whole files; Edit = targeted change on unique text -- if the anchor
+  isn't unique, Read + Write. Explore incrementally: Grep for entry points, then Read along imports;
+  for wrappers, list the exported names and Grep each.
+
+**Build:** add an MCP resource to `mcp_server.py` (catalogue of checkpoints and dataset pairs); add a
+personal experimental server in user scope and confirm both servers' tools are available together.
+
+#### Day 29 -- Claude Code enforcement + CI controls (3.1, 3.6) `[ ]`
+**Know:**
+- Choose the mechanism by requirement type: **preference** -> CLAUDE.md; **prohibition** -> settings
+  permission rules; **action that must run every time** -> hook.
+- Permission rules: `Tool` or `Tool(specifier)`, e.g. `Bash(npm run test *)`, `Read(./.env)`.
+  Evaluation order deny -> ask -> allow; the first match wins regardless of specificity.
+- `--max-turns` (agentic turns) and `--max-budget-usd` (estimated spend) cap non-interactive runs.
+- `--system-prompt` replaces the default system prompt; `--append-system-prompt` extends it.
+- `REVIEW.md` at the repo root = instructions for code review only (what to flag, severity, what to
+  skip). CLAUDE.md gives project context to CI-invoked Claude (testing standards, fixtures, review criteria).
+- Re-reviews after new commits: include the earlier findings and report only new or unaddressed issues.
+- Test generation: include the existing tests so scenarios aren't duplicated.
+
+**Build:** fix `agents/hook_guard_path.py` (exit 2, reason on stderr) and confirm it blocks; express
+the same rule as a deny permission rule and compare; run a headless review with `--max-turns`,
+`--max-budget-usd`, `--append-system-prompt` and a `REVIEW.md`; finish the `InstructionsLoaded`
+experiment.
+
+#### Day 30 -- Iterative refinement + gap practice (3.5) `[ ]`
+**Know:**
+- When prose is read inconsistently, 2-3 concrete input/output examples work best.
+- Test-driven iteration: write tests (behaviour, edge cases, performance) first, then iterate by
+  sharing the failures.
+- Interview pattern: have Claude ask questions first, to surface considerations (cache invalidation,
+  failure modes) in unfamiliar domains.
+- Interacting issues -> one detailed message; independent issues -> fix them one at a time.
+
+**Build:** implement the Phase 5.3 inference script (`scripts/enhance_image.py`, plan from Day 14)
+test-first, starting with an interview session.
+
+**Practice:** 10 questions on Days 26-30.
+
+---
+
+### Week 7 -- Official Samples + Mock Exams `[ ]`
+
+| Day | Task |
+|---|---|
+| 31 | Official guide: 12 sample questions (Section 9) and the 4 preparation exercises (Section 8) as a checklist against this project |
+| 32 | Mock exam 1 -- 60 single-answer questions, 120 min, 4 random scenarios |
+| 33 | Review every wrong answer: why the right one is right and why the distractor tempted you |
+| 34 | Targeted review of the two weakest domains |
+| 35 | Mock exam 2 (timed) |
+| 36 | Anti-patterns and key numbers review; re-check the guide version; book the exam |
+
+---
+
+## 7. Anti-Patterns (Common Wrong Answers)
+
+| Anti-pattern | Correct approach |
+|---|---|
+| Parsing assistant text to end a loop | Check `stop_reason` |
+| Iteration caps as the primary stopping mechanism | `stop_reason`; caps only as a backstop |
+| Prompt-only enforcement of critical rules or ordering | Hooks, prerequisite gates, permission rules |
+| Self-reported confidence for escalation or auditing | Objective, explicit criteria |
+| Sentiment-based escalation | Explicit request, policy gap, no progress |
+| Picking one of several matches heuristically | Ask for another identifier |
+| Generic error messages | Structured error: category, retryable, what was tried, partial results |
+| Returning access failures as empty success | Distinguish failure from a valid empty result |
+| Killing the whole workflow on one subagent failure | Local recovery, propagate with partial results, annotate coverage |
+| Too many tools per agent (18) | 4-5 role-specific tools |
+| Same session generates and reviews | Independent review instance |
+| Aggregate accuracy only | Per document type / field / category |
+| Passing the full history to subagents | Only task-relevant context, explicitly in the prompt |
+| Silently resolving conflicting sources | Keep both values with their sources |
+| Resuming with stale tool results after code changes | Tell the agent what changed, or start fresh with a summary |
+| Batch API for blocking checks | Sync API for blocking; batch for non-blocking |
+
+## 8. Key Numbers
+
+| Fact | Value |
+|---|---|
+| Tools per agent | 4-5 (18 is too many) |
+| Few-shot examples | 2-4 targeted |
+| Input/output examples for transformations | 2-3 |
+| Batch API | 50% cheaper, up to 24 h, no multi-turn tool calling |
+| Exam | 60 items, 120 min, pass 720 on 100-1,000 |
+| Scenarios | 4 of 6 |
+| Validity | 12 months |
+| Retake waits | 14 / 30 / 90 days, max 4 attempts per 12 months |
+| Fee | $125 |
+
+## 9. Resources
+
+- [Certification page (exam guide, terms, policy)](https://anthropic-partners.skilljar.com/claude-certified-architect-foundations-certification)
+- [Certifications FAQ](https://anthropic-partners.skilljar.com/page/faq-certifications)
+- [Exam Guide v1.2 PDF](https://cc.sj-cdn.net/instructor/34hhd92iyp94a0gtbr15cy5jk/public/1796944047/Claude+Certified+Architect+-+Foundations+Exam+Guide+%28v1.2%29.pdf)
+- [Pearson VUE -- scheduling and policies](https://www.pearsonvue.com/us/en/anthropic.html)
+- [Anthropic Academy (free courses)](https://anthropic.skilljar.com)
+- [Claude Code docs](https://code.claude.com/docs) -- hooks, CLI reference, MCP, settings, code review
+- [Claude Platform docs](https://platform.claude.com/docs) -- tool use, structured output, batch processing
+
+> Skilljar pages refuse Claude's web-fetch tool (HTTP 403) but load in a browser or with
+> `curl -A "Mozilla/5.0"`. New guide versions get new PDF URLs, so take the link from the certification page.

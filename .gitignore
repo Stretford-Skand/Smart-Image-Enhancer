@@ -41,6 +41,12 @@ logs/
 .DS_Store
 Thumbs.db
 
+# Hook log and session state (generated at runtime, machine-specific)
+agents/tool_call_log.txt
+agents/session_state.json
+agents/session_fork.json
+agents/instructions_loaded_log.txt
+
 # Learning / phase exercises (local only)
 phase1_foundations/
 phase2_pytorch/

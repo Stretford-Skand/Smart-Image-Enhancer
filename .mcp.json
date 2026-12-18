@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "image-enhancer": {
+      "command": "python",
+      "args": [
+        "agents/mcp_server.py"
+      ]
+    },
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {
+        "Authorization": "Bearer ${MCP_TOKEN}"
+      }
+    }
+  }
+}
