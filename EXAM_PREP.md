@@ -122,7 +122,7 @@ token-counting algorithms.
 | 4.4 | Validation, retry and feedback loops | 18 | Y |
 | 4.5 | Batch processing strategies | 15, 19 | Y |
 | 4.6 | Multi-instance and multi-pass review | 19 | Y |
-| 5.1 | Preserve critical information across long interactions | 21 | - |
+| 5.1 | Preserve critical information across long interactions | 21 | Y |
 | 5.2 | Escalation and ambiguity resolution | 22 | - |
 | 5.3 | Error propagation across multi-agent systems | 23 | - |
 | 5.4 | Context in large codebase exploration | 25 | - |
@@ -496,28 +496,63 @@ reviewer (raw metrics + criteria + verdict only) agreed "with reservations": val
 
 ### Week 5 -- Context Management & Reliability (Domain 5) `[NEXT]`
 
-#### Day 21 -- Long-interaction context (5.1) `[ ]`
+#### Day 21 -- Long-interaction context (5.1) `[DONE]`
+**Built:** `agents/experiment_logger.py` (Phase 6.4), step by step:
+1. Fetch `get_training_status` + `get_recent_history` over MCP and look at the raw output.
+2. `trim()` -- reduce both to epochs trained, best epoch, best val PSNR, SSIM at the best epoch, and
+   the last 5 val_loss values keyed by epoch.
+3. 6 scripted turns sending the full history (`--full`).
+4. Sliding window -- only the last 2 exchanges are sent.
+5. Case facts block -- built once by code, first in the system prompt every turn, SHA-256 checked.
+6. Placement test -- facts at the top vs in the middle of a padded prompt (`--pad`, `--placement`).
+
 **Know:**
 - Progressive summarisation loses numbers, percentages, dates and stated expectations.
 - Lost in the middle: start and end of a long input are used reliably; the middle may be missed. Put
   key findings first and use explicit section headers.
 - Tool results pile up in context out of proportion to their relevance (40+ fields when 5 matter):
-  trim to the relevant fields before they accumulate.
-- Each API request must carry the full conversation history.
-- **Sliding windows** over history and retrieved results, and the context that **tool definitions**
-  consume.
+  trim to the relevant fields **before** they enter the conversation; after that they are re-sent
+  every turn.
+- Each API request must carry the full conversation history. The API is stateless: what is not in this
+  request does not exist for the model.
+- Full history: each request grows linearly, the session's total input cost grows quadratically.
+- **Sliding windows** bound the request size but silently drop early facts. Also count the context
+  that **tool definitions** consume on every request.
 - Case facts block: transactional facts (amounts, dates, IDs, statuses) kept in every prompt, outside
   the summarised history, never re-summarised. For multi-issue sessions, keep structured per-issue data
   in a separate layer.
+- Put the block in the system prompt: it sits outside `messages`, so the window can't drop it; it is
+  at the start of context; a stable prefix is cacheable. Trade-off: facts that change mid-session mean
+  rebuilding the block (and losing the cache).
+- Prove "unchanged" by hashing what is actually **sent** (sliced from the outgoing request), not the
+  variable it was built from; fail loudly on a mismatch.
+- A "say UNKNOWN, never guess" rule turns a lost fact into a visible gap instead of a confident
+  hallucination.
 - Subagents return structured facts plus metadata (dates, sources, method), not long reasoning, when
   the downstream budget is tight.
 
-**Build:** Phase 6.4 `agents/experiment_logger.py` -- a multi-turn loop with a case facts block (run
-id, best epoch, best PSNR/SSIM, loss trend) re-sent verbatim each turn, separate from a sliding window
-of recent turns. Trim `get_training_status` output to the fields the logger needs.
+**Observed (last_checkpoint.pth: best epoch 25, PSNR 30.6709 dB, SSIM 0.7503):**
+- Trimming: 1,328 chars of raw tool output -> 180 chars. `get_training_status` pairs `best_psnr`
+  (epoch 25) with `latest.val_ssim` 0.7714 (epoch 30) -- reporting them together mixes two epochs.
+  SSIM at the best epoch is 0.7503, so `latest` was dropped.
+- Full history: input tokens 196 -> 280 -> 344 -> 389 -> 434 -> 505; cumulative 2,148. Recall PASS.
+- Window of 2: capped at 5 messages, ~207-231 tokens after turn 3; cumulative 1,486. Turn 6 recall
+  `UNKNOWN` -- turn 1 had slid out.
+- Window, turn 5: "**Phase 7** training executed on CPU" -- the planned UNet (turn 4) blended with the
+  CPU note while both were still in the window. Not seen again in 6 later runs: a random slip, so judge
+  from several trials, not one.
+- Window + facts: hash identical on all 6 turns, recall PASS. Cumulative 2,451 -- **more** than full
+  history, because the block adds ~140 tokens a turn. Window + facts only pays off in long sessions;
+  choose by expected session length.
+- Placement at ~12k tokens (300 synthetic archive lines with near-identical numbers): top 3/3, middle
+  3/3. No difference because 12k is small for a 200k window **and** the block has a unique header
+  that the question matches ("CURRENT RUN"). The header alone protected it. Not run (cost): unlabelled
+  facts in the middle, or ~120k tokens, which are the conditions where middle placement should fail.
 
-**Done when:** after 5+ turns the case facts are byte-identical to turn 1; with the block removed
-(test only), recall of an early number visibly degrades.
+**Anti-patterns:** raw tool output kept in history; letting Claude rewrite or re-summarise the facts
+block; facts only in an early user message (the window drops them); pairing values from different
+epochs/records; unlabelled key facts buried in the middle of a long prompt; trend labels ("falling")
+without the numbers behind them; concluding from a single run.
 
 #### Day 22 -- Escalation and ambiguity (5.2) `[ ]`
 **Know:**

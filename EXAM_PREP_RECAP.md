@@ -50,4 +50,5 @@ numbers are in `EXAM_PREP.md`. Docs are in `agents/agents_docs/` unless a path i
 | Task | Topic | Files |
 |---|---|---|
 | 5.1 | Manual compaction / summarisation | `Compaction.md` |
+| 5.1 | Trimming, sliding window, case facts block, placement | `agents/experiment_logger.py`, `EXAM_PREP.md` Day 21 |
 | 5.1-5.6 | Week 5 work (Days 21-25) | `EXAM_PREP.md` Week 5 |
