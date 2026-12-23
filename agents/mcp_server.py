@@ -326,6 +326,12 @@ def get_recent_history(n: int = 5, checkpoint_path: str = None) -> dict:
     the matching epoch number for each index so values can be read as
     (epoch, metric) pairs.
 
+    Also returns a "computed" block, calculated in code over the WHOLE run
+    (not just the last n): best_val_loss and best_val_epoch, plus the last 3
+    epochs' train_loss, val_loss, val_psnr and val_loss/best_val_loss ratios.
+    Use these values as given -- they are exact; do not re-slice or
+    recompute them from the raw lists.
+
     Input: n -- number of most recent epochs to return (default 5, must be
     >= 1). checkpoint_path -- optional absolute path to a checkpoint .pth
     file. If omitted, defaults to outputs/last_checkpoint.pth.
@@ -374,6 +380,22 @@ def get_recent_history(n: int = 5, checkpoint_path: str = None) -> dict:
         count  = len(val_psnr)
         epochs = list(range(epoch - count + 1, epoch + 1))
 
+        # Day 22: arithmetic done in code, not by the model. Always computed
+        # over the WHOLE run, whatever n is, so best_val_loss is the true best.
+        full_val   = history["val_loss"]
+        first_ep   = epoch - len(full_val) + 1
+        best_val   = min(full_val)
+        best_epoch = first_ep + full_val.index(best_val)
+        computed   = {
+            "best_val_loss":                round(best_val, 4),
+            "best_val_epoch":               best_epoch,
+            "last3_epochs":                 list(range(epoch - len(full_val[-3:]) + 1, epoch + 1)),
+            "last3_train_loss":             [round(v, 4) for v in history["train_loss"][-3:]],
+            "last3_val_loss":               [round(v, 4) for v in full_val[-3:]],
+            "last3_val_psnr":               [round(v, 4) for v in history["val_psnr"][-3:]],
+            "last3_val_loss_ratio_to_best": [round(v / best_val, 3) for v in full_val[-3:]],
+        }
+
         return {
             "isError":    False,
             "epochs":     epochs,
@@ -381,6 +403,7 @@ def get_recent_history(n: int = 5, checkpoint_path: str = None) -> dict:
             "val_loss":   [round(v, 4) for v in val_loss],
             "val_psnr":   [round(v, 4) for v in val_psnr],
             "val_ssim":   [round(v, 4) for v in val_ssim],
+            "computed":   computed,
         }
     except Exception as e:
         return {

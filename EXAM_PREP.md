@@ -123,7 +123,7 @@ token-counting algorithms.
 | 4.5 | Batch processing strategies | 15, 19 | Y |
 | 4.6 | Multi-instance and multi-pass review | 19 | Y |
 | 5.1 | Preserve critical information across long interactions | 21 | Y |
-| 5.2 | Escalation and ambiguity resolution | 22 | - |
+| 5.2 | Escalation and ambiguity resolution | 22 | Y |
 | 5.3 | Error propagation across multi-agent systems | 23 | - |
 | 5.4 | Context in large codebase exploration | 25 | - |
 | 5.5 | Human review workflows, confidence calibration | 24 | - |
@@ -554,7 +554,25 @@ block; facts only in an early user message (the window drops them); pairing valu
 epochs/records; unlabelled key facts buried in the middle of a long prompt; trend labels ("falling")
 without the numbers behind them; concluding from a single run.
 
-#### Day 22 -- Escalation and ambiguity (5.2) `[ ]`
+#### Day 22 -- Escalation and ambiguity (5.2) `[DONE]`
+**Built:** `escalate` verdict in `agents/hyperparam_advisor.py`, step by step:
+1. `check_escalation()` -- plain-code rule: val_loss more than X% above its best-so-far for N epochs
+   in a row. Constants `ESCALATE_RISE_PCT` / `ESCALATE_EPOCHS`.
+2. Threshold tuned on the real run: 50%/3 -> 100%/3 (at least double the best, 3 epochs in a row).
+3. `SYNTHETIC_RUNS` -- `mild` (1.55-1.85x) and `severe` (2.10-2.90x). Same 7 healthy epochs, then
+   train falling + val rising, so both match criterion 2; only the size of the rise differs.
+4. System prompt: criterion 4 (escalate), checked **first** and overriding 1-3; one-spike exception;
+   Examples 4-6 (recovered spike -> on_track, 1.93x -> increase_augmentation, 2.4x+ -> escalate).
+5. `--test` mode: each run saved as a temp checkpoint; `checkpoint_path` forced into every tool call
+   so the **real** MCP tools read it.
+6. `computed` block in `mcp_server.get_recent_history` -- best_val_loss/epoch and last-3 slices and
+   ratios, calculated in code over the whole run. Prompt says use them as given.
+7. `submit_verdict` tool (`strict: true`, enum verdict, criterion, justification, handoff) replaces
+   the `VERDICT:` text line. Local tool: the loop catches it; it never goes to the MCP server.
+
+Side changes: `sys.stdout.reconfigure()` moved below the imports (E402 fixed). The `computed` block
+makes `get_recent_history` output longer, so Day 21's 1,328-char "before trim" figure is now higher.
+
 **Know:**
 - Valid triggers: the customer asks for a human (honour it immediately, no investigation first);
   policy is ambiguous or silent on the request; no meaningful progress.
@@ -563,13 +581,46 @@ without the numbers behind them; concluding from a single run.
 - Sentiment and self-reported confidence are not reliable complexity signals.
 - Several matches -> ask for another identifier; never pick heuristically.
 - Put explicit escalation criteria with few-shot examples in the system prompt.
+- A threshold needs **size and duration**. Size alone fires on one-off spikes.
+- **Over-escalation is a failure too.** Alerts that fire on normal noise get ignored. Tune the line
+  against real data, not numbers that sound reasonable.
+- When two criteria match, the prompt must state the order. Escalate is checked first, or the model
+  stops at the milder fix.
+- The model can only choose verdicts the prompt lists. A verdict that exists only in code does
+  nothing.
+- Few-shot examples should sit close to the line on both sides, and must **not** copy the test data.
+  Otherwise a pass only shows the model can copy.
+- Hand off with a self-contained structured summary: the human never saw the conversation.
+- Prompt instructions are guidance (followed most of the time). Code is enforcement: a hook, a gate
+  or a post-check, for rules that must always hold.
+- **Calculations in code, reasoning in the model.** Slicing, ratios and thresholds are computed by a
+  deterministic tool; the model interprets the results.
+- Output that code reads -> `tool_use` + JSON schema with `strict: true` (Domain 4.3). Without
+  `strict`, an enum is only a hint. `strict` guarantees the **shape**, not that the answer is
+  **correct**. With `tool_choice: auto` the call itself is not guaranteed, so handle "no call".
 
-**Build:** add an `escalate` verdict to `hyperparam_advisor.py` -- a numeric divergence threshold
-(e.g. val_loss rising N epochs in a row by more than X%) checked against `get_recent_history`; milder
-divergence stays `increase_augmentation`. 2-3 few-shot examples on each side of the line.
+**Observed:**
+- Real run (val set = 20 images, val_loss jumps 2-6x epoch to epoch) under 50%/3: fired at epochs 4,
+  5, 12, 28, 29 on a healthy run (best at 25, ended 0.0010). 100%/3: no alarms. Epoch-29 spike
+  (7.05x) sits between 1.91x and 1.10x, so duration blocks it.
+- Run 1 (text verdict): both PASS, but in `mild` the model's "last 3 epochs" were wrong -- train_loss
+  from epochs 7-9, val_loss from 7, 8 and 10. The verdict was right only because criterion 2 needs
+  direction, not exact values. The criterion-4 ratios were right (the prompt walked through them).
+- Run 2 (`computed` block): `mild` numbers all correct, but `mild` FAILED -- `**VERDICT:
+  \`increase_augmentation\`**` with backticks broke the regex. A format instruction held 3 of 4 times.
+- Run 3 (`submit_verdict`): both PASS, verdict read from a field. `severe` still wrote "26.99 -> 22.37
+  dB over epochs 8-10 (4.62 dB)" -- 26.99 is epoch 7; the real drop is 1.40 dB. PSNR change is not
+  in `computed`, so the model worked it out itself and was off by one epoch again.
+- `severe` escalated even though its own tool `suggest_hyperparams` said `increase_augmentation`.
+- Gaps: one escalate-side example (Example 6), not 2-3. The 2.0 threshold lives in two places
+  (`ESCALATE_RISE_PCT` and the prompt text) and can drift. `handoff` is one free-text string, not
+  an object with fields. Each case was run once per variant, not repeated.
 
-**Done when:** a synthetic run diverging below the threshold returns `increase_augmentation`, and one
-above it returns `escalate`.
+**Anti-patterns:** threshold on size alone; picking thresholds without testing them on real data; a
+new verdict only in code, not in the prompt; criteria with no stated order; few-shot examples that
+copy the test cases; asking the model to slice lists or divide numbers that decide the verdict;
+parsing a verdict out of free text; trusting a PASS that checks only the final word; a guard that
+silently fixes the model while you are evaluating the prompt.
 
 #### Day 23 -- Error propagation across agents (5.3) `[ ]`
 **Know:**
