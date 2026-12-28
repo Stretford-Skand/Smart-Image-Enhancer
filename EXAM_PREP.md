@@ -124,7 +124,7 @@ token-counting algorithms.
 | 4.6 | Multi-instance and multi-pass review | 19 | Y |
 | 5.1 | Preserve critical information across long interactions | 21 | Y |
 | 5.2 | Escalation and ambiguity resolution | 22 | Y |
-| 5.3 | Error propagation across multi-agent systems | 23 | - |
+| 5.3 | Error propagation across multi-agent systems | 23 | Y |
 | 5.4 | Context in large codebase exploration | 25 | - |
 | 5.5 | Human review workflows, confidence calibration | 24 | - |
 | 5.6 | Information provenance in multi-source synthesis | 25 | - |
@@ -622,7 +622,27 @@ copy the test cases; asking the model to slice lists or divide numbers that deci
 parsing a verdict out of free text; trusting a PASS that checks only the final word; a guard that
 silently fixes the model while you are evaluating the prompt.
 
-#### Day 23 -- Error propagation across agents (5.3) `[ ]`
+#### Day 23 -- Error propagation across agents (5.3) `[DONE]`
+**Built:** structured error propagation in `agents/coordinator.py`, step by step:
+1. Offline demo (fake client, no API cost): a network error inside the Dataset Checker went up
+   through `execute_tool` and crashed the whole coordinator. A `max_tokens` stop returned the bare
+   string `"(loop exited unexpectedly)"` as if it were the report.
+2. `run_agentic_loop` records every tool call in `attempted`. `failure()` returns structured error
+   context: `status`, `agent`, `error` (type, detail, `isRetryable`), `impact`, `attempted`,
+   `partial_results`, `alternatives`. API exceptions are caught after the SDK's own 2 retries.
+3. Fix: `alternatives` contradicted `isRetryable` ("retry" offered on a non-retryable error).
+   Subagents now list only their domain alternatives; `failure()` adds "retry" only if retryable.
+4. Coordinator prompt: "couldn't check" is not "found a problem"; retry once if retryable, then
+   pick from `alternatives`; a checker failure does not block the evaluator; never fill a gap with a
+   guess; Coverage section with COMPLETE / UNAVAILABLE / SKIPPED.
+5. `tool_result` sets `is_error: true` for a subagent `status: "error"` or a tool `isError`.
+6. Test hooks: `--simulate network` (the checker's 2nd API call fails, after real tool calls) and
+   `--simulate missing` (the high image does not exist: a real finding, not a failure).
+7. `impact` field per subagent; the gap line is built by code (`SUBAGENT_LAST`, latest result per
+   subagent, so a successful retry clears the gap) and placed on line 1 of the report.
+
+Side change: E402 and trailing-whitespace lint errors in `coordinator.py` fixed.
+
 **Know:**
 - Structured error context = failure type, what was attempted, partial results, alternatives. It lets
   the coordinator choose a recovery.
@@ -633,13 +653,39 @@ silently fixes the model while you are evaluating the prompt.
   results.
 - Synthesis output carries coverage annotations: which findings are well supported, which areas have
   gaps.
+- A plain exception propagates up and kills everything unless something catches it and turns it into
+  data. Catch at the subagent boundary.
+- **Stop vs continue** depends on dependency: stop when the next step needs the failed result or
+  acting without it is unsafe or irreversible; continue with a gap when it is independent. Here the
+  checker is a pre-check, not an input to the evaluator.
+- Three outcomes, kept apart: **couldn't check** (gap), **checked and found a problem** (finding),
+  **checked and found nothing** (clean). A tool-level `isError` (not_found) inside a completed
+  subagent is a finding, not a failure.
+- Every field of an error must point the same way: `isRetryable: false` with "retry" as an
+  alternative makes the coordinator retry something that cannot succeed.
+- `detail` says what broke; `impact` says what it means for the caller. The caller needs both.
+- Put the gap where it can't be missed: line 1, next to the verdict (Day 21's "key findings first").
+  If its position must be guaranteed, code adds it: code already knows which subagent failed.
 
-**Build:** in `coordinator.py`, make the Dataset Checker return the structured error context on a
-simulated failure; the synthesis step adds a coverage note ("dataset check unavailable; verdict based
-on model evaluation only").
+**Observed:**
+- `--simulate network` (run 1): retried once (isRetryable), then continued to the evaluator (PSNR
+  18.73 dB, SSIM 0.1442). Partial results carried: both files exist; dimensions not claimed. But the
+  headline verdict "Significant Quality Degradation" had no caveat; the gap was only in the last
+  table.
+- `--simulate missing`: checker COMPLETE ("pair invalid"), evaluator SKIPPED. The model invented
+  SKIPPED itself; it was then added to the prompt.
+- Normal run: both COMPLETE, no gap line. A clean result was not reported as a failure.
+- Prompt rule "line 1 must start with COVERAGE GAP:": gap moved from the last table to line 3 of 20
+  (after `---` and a heading, in bold). Intent followed, exact format not -- a strict check failed.
+- Code-built gap line: line 1 PASS. But the model still wrote "Both files are readable" --
+  `get_image_info` never ran, so readability was a guess presented as a fact. It also added its own
+  `## COVERAGE GAP` heading despite "do not write that line yourself".
+- Order varies between runs: once retry-then-evaluate, once evaluate-then-retry. Both allowed.
 
-**Done when:** a simulated subagent failure ends with partial results and an explicit coverage gap (no
-crash, no false confidence), and a genuine empty result is never reported as a failure.
+**Anti-patterns:** no try/except at the subagent boundary; a bare status string passed on as if it
+were the report; treating every tool `isError` as a subagent failure; stopping the whole workflow
+when the next step is independent; error fields that contradict each other; a coverage note only at
+the end; reading more into partial results than the tools actually confirmed.
 
 #### Day 24 -- Human review and confidence calibration (5.5) `[ ]`
 **Know:**

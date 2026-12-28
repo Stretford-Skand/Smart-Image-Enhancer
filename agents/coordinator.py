@@ -2,6 +2,12 @@
 agents/coordinator.py
 ----------------------
 Day 3 (architecture) + Day 4 (implementation) -- Multi-agent orchestration.
+Day 23 (Domain 5.3) -- error propagation: subagents return structured error
+context instead of crashing; the coordinator retries, continues and reports
+a coverage gap (line 1, built by code).
+    python agents/coordinator.py                     normal run
+    python agents/coordinator.py --simulate network  checker fails mid-run
+    python agents/coordinator.py --simulate missing  high image missing (a finding)
 
 Pattern: Hub-and-spoke
     - One coordinator agent holds the plan and delegates work
@@ -13,7 +19,7 @@ CCA exam rules applied here:
     - Delegation is done via tool calls (not by the coordinator writing instructions) NOTE:CCA
     - Each subagent has its own tool set (4-5 tools max) NOTE:CCA
     - Parallel subagent calls: coordinator can call multiple delegation tools
-      in one response -- they run concurrently NOTE: CCA 
+      in one response -- they run concurrently NOTE: CCA
 
 ==============================================================================
 ARCHITECTURE
@@ -73,7 +79,7 @@ CONTEXT ISOLATION -- what each agent knows
         - Nothing about what the coordinator asked or why
         - Nothing about the dataset checker's findings
 
-WHY THIS MATTERS (exam anti-pattern): NOTE:CCA 
+WHY THIS MATTERS (exam anti-pattern): NOTE:CCA
     Passing the full coordinator history to a subagent causes context pollution.
     The subagent is distracted by irrelevant information and may reason incorrectly.
     It also wastes tokens and increases cost.
@@ -106,20 +112,24 @@ Step 4: Coordinator agent loop
     - Receives both subagent results, synthesises final verdict
 """
 
-import sys
-sys.stdout.reconfigure(encoding='utf-8')
-
 import json
+import sys
+from pathlib import Path
+
+import anthropic
 import cv2
+import httpx
 import numpy as np
 import torch
-from pathlib import Path
-import anthropic
 
+sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from src.metrics import psnr, ssim
+from src.metrics import psnr, ssim  # noqa: E402 -- needs the sys.path line above
 
 client = anthropic.Anthropic()
+
+SIMULATE = None   # Day 23 test hook, set by --simulate (see entry point)
+SUBAGENT_LAST = {}   # Day 23: delegate tool name -> that subagent's latest result
 
 
 # ==============================================================================
@@ -141,7 +151,8 @@ def load_image_tensor(path: str) -> torch.Tensor:
 # What differs: system_prompt, tools, and the context passed in.
 # ==============================================================================
 
-def run_agentic_loop(system_prompt: str, user_message: str, tools: list, label: str) -> str:
+def run_agentic_loop(system_prompt: str, user_message: str, tools: list, label: str,
+                     alternatives: list = None, impact: str = None) -> str:
     """
     Standard agentic loop used by coordinator and both subagents.
 
@@ -150,24 +161,56 @@ def run_agentic_loop(system_prompt: str, user_message: str, tools: list, label: 
         user_message  : The task -- contains ONLY what this agent needs
         tools         : Tool definitions available to this agent
         label         : Display label for debug output e.g. '[Coordinator]'
+        alternatives  : Day 23 -- recovery options this agent offers its caller on failure
+        impact        : Day 23 -- what this agent's failure means for the caller's result
 
     Returns:
-        The agent's final text response (stop_reason == 'end_turn').
+        The agent's final text response (stop_reason == 'end_turn'), or on
+        failure a JSON structured error context (Day 23, task 5.3).
     """
     messages  = [{"role": "user", "content": user_message}]
     iteration = 0
+    attempted = []   # Day 23: every tool call + result, so a failure can report partial results
+
+    def failure(error_type: str, detail: str, retryable: bool) -> str:
+        """Structured error context: failure type, what was attempted,
+        partial results, alternatives -- enough for the caller to choose a recovery."""
+        return json.dumps({
+            "status":          "error",
+            "agent":           label.strip(" []"),
+            "error":           {"type": error_type, "detail": detail, "isRetryable": retryable},
+            "impact":          impact or "unknown -- the caller must treat this agent's result as missing",
+            "attempted":       [f"{a['tool']}({a['input']})" for a in attempted],
+            "partial_results": [a for a in attempted if not a["result"].get("isError")],
+            # "retry" is offered only when retrying can help -- never contradict isRetryable
+            "alternatives":    (["retry the same request"] if retryable else []) + (alternatives or []),
+        })
 
     while True:
         iteration += 1
         print(f"\n{label} [Iter {iteration}] Calling Claude...")
 
-        response = client.messages.create(
-            model="claude-haiku-4-5-20251001",
-            max_tokens=1024,
-            system=system_prompt,
-            tools=tools,
-            messages=messages,
-        )
+        try:
+            # TEST HOOK (--simulate network): the dataset checker's 2nd API call
+            # fails, after its first real tool call -- so there are partial results.
+            if SIMULATE == "network" and "DatasetChecker" in label and iteration == 2:
+                raise anthropic.APIConnectionError(
+                    request=httpx.Request("POST", "https://api.anthropic.com/v1/messages"))
+            response = client.messages.create(
+                model="claude-haiku-4-5-20251001",
+                max_tokens=1024,
+                system=system_prompt,
+                tools=tools,
+                messages=messages,
+            )
+        except anthropic.APIError as e:
+            # The SDK has already retried connection / 5xx errors twice -- that
+            # is the local recovery. What it couldn't fix goes up, with context.
+            retryable = isinstance(e, (anthropic.APIConnectionError,
+                                       anthropic.RateLimitError,
+                                       anthropic.InternalServerError))
+            print(f"{label} [Iter {iteration}] API error: {type(e).__name__}")
+            return failure(type(e).__name__, str(e), retryable)
 
         print(f"{label} [Iter {iteration}] stop_reason = '{response.stop_reason}'")
 
@@ -186,19 +229,28 @@ def run_agentic_loop(system_prompt: str, user_message: str, tools: list, label: 
                     print(f"{label} [Iter {iteration}] Tool call: {block.name}({block.input})")
                     result = execute_tool(block.name, block.input)
                     print(f"{label} [Iter {iteration}] Tool result: {result[:100]}...")
+                    try:
+                        parsed = json.loads(result)
+                    except json.JSONDecodeError:
+                        parsed = {"text": result}
+                    parsed = parsed if isinstance(parsed, dict) else {"value": parsed}
+                    attempted.append({"tool": block.name, "input": block.input, "result": parsed})
                     tool_results.append({
                         "type":        "tool_result",
                         "tool_use_id": block.id,
                         "content":     result,
+                        # API-level failure flag: a subagent that could not finish
+                        # (status=error) or a tool that errored (isError) is flagged.
+                        "is_error":    parsed.get("status") == "error" or bool(parsed.get("isError")),
                     })
 
             messages.append({"role": "user", "content": tool_results})
 
         else:
+            # e.g. max_tokens: the answer was cut off. Retrying the same request
+            # gives the same result, so not retryable as-is.
             print(f"{label} Unexpected stop_reason: {response.stop_reason}")
-            break
-
-    return "(loop exited unexpectedly)"
+            return failure("incomplete_response", f"stop_reason={response.stop_reason}", False)
 
 
 # ==============================================================================
@@ -284,7 +336,16 @@ def execute_tool(tool_name: str, tool_input: dict) -> str:
     fn = dispatch.get(tool_name)
     if fn:
         result = fn()
-        return result if isinstance(result, str) else json.dumps(result)
+        result = result if isinstance(result, str) else json.dumps(result)
+        if tool_name.startswith("delegate_to_"):
+            # Day 23: keep each subagent's LATEST result -- a successful retry
+            # overwrites an earlier failure, so it no longer counts as a gap.
+            try:
+                parsed = json.loads(result)
+            except json.JSONDecodeError:
+                parsed = None   # plain-text report = the subagent completed
+            SUBAGENT_LAST[tool_name] = parsed if isinstance(parsed, dict) else {"status": "ok"}
+        return result
     return json.dumps({"isError": True, "errorCategory": "unknown_tool", "context": tool_name})
 
 
@@ -350,6 +411,14 @@ def run_dataset_checker(low_path: str, high_path: str) -> str:
         ),
         tools=DATASET_CHECKER_TOOLS,
         label="  [DatasetChecker]",
+        alternatives=[
+            "continue with model evaluation only and report the dataset check as a coverage gap",
+        ],
+        impact=(
+            "Pair validity unknown: anything not confirmed in partial_results (existence, "
+            "readability, dimension match) is unverified. PSNR/SSIM are only meaningful if "
+            "both images exist and their dimensions match."
+        ),
     )
 
 
@@ -411,6 +480,10 @@ def run_model_evaluator(low_path: str, high_path: str) -> str:
         ),
         tools=MODEL_EVALUATOR_TOOLS,
         label="  [ModelEvaluator]",
+        alternatives=[
+            "report dataset validity only, with no quality verdict",
+        ],
+        impact="No PSNR/SSIM were measured: no quality verdict is possible for this pair.",
     )
 
 
@@ -461,14 +534,40 @@ a complete quality report for an image pair.
 
 Workflow:
 1. Delegate to the dataset checker to confirm the pair is valid
-2. If valid, delegate to the model evaluator to measure image quality
+2. Delegate to the model evaluator to measure image quality -- unless the
+   dataset checker COMPLETED and found the pair invalid (then skip it)
 3. Synthesise both reports into a clear final verdict
 
 You do not run any checks yourself -- delegate all work to subagents.
+
+Subagent failures (a result with "status": "error"):
+- "Couldn't check" is NOT "checked and found a problem". A completed check
+  that reports a missing file or mismatched dimensions is a real finding: the
+  pair is invalid. Only a "status": "error" result is a failure to check.
+- If error.isRetryable is true, retry that subagent ONCE. If it fails again,
+  or isRetryable is false, choose from its "alternatives" -- do not retry more.
+- A dataset checker failure does NOT block the model evaluator: its result
+  is not an input to the evaluation. Continue, and report the gap.
+- Never fill a gap with a guess. Use "partial_results" for what was
+  confirmed before the failure, and say plainly what was not checked.
+
+Final report:
+- If ANY subagent is UNAVAILABLE, code adds a "COVERAGE GAP:" line above
+  your report. Do not write that line yourself, but make your verdict
+  consistent with it: do not state the verdict as if all checks passed.
+- End with a "Coverage" section listing each subagent with exactly one status:
+    COMPLETE    -- it ran and returned a result (including "found a problem")
+    UNAVAILABLE -- it failed ("status": "error"); a gap in the evidence
+    SKIPPED     -- deliberately not run, because a completed check found the
+                   pair invalid; not a gap
+  For an UNAVAILABLE one, give the error type, whether a retry was tried,
+  what was confirmed before the failure, and what was not checked. State
+  which subagents the verdict is based on.
 """.strip()
 
 
 def run_coordinator(low_path: str, high_path: str) -> str:
+    SUBAGENT_LAST.clear()
     print("\n" + "=" * 60)
     print("COORDINATOR starting")
     print("=" * 60)
@@ -484,6 +583,15 @@ def run_coordinator(low_path: str, high_path: str) -> str:
         label="[Coordinator]",
     )
 
+    # Day 23: the gap line is built by CODE from the subagents' own structured
+    # errors, so it is always line 1 -- the model cannot forget or move it.
+    gaps = [r for r in SUBAGENT_LAST.values() if r.get("status") == "error"]
+    if gaps:
+        notes = " ".join(
+            f"{g['agent']} unavailable ({g['error']['type']}). {g['impact']}" for g in gaps
+        )
+        result = f"COVERAGE GAP: {notes}\n\n{result}"
+
     print("\n" + "=" * 60)
     print("FINAL REPORT")
     print("=" * 60)
@@ -496,8 +604,17 @@ def run_coordinator(low_path: str, high_path: str) -> str:
 # ==============================================================================
 
 if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--simulate", choices=["network", "missing"],
+        help="Day 23: 'network' = dataset checker's API fails mid-run (a failure to check); "
+             "'missing' = high image does not exist (a real finding, NOT a failure)")
+    SIMULATE = parser.parse_args().simulate
+
     data_dir  = Path(__file__).parent.parent / "data" / "train"
     low_path  = str((data_dir / "low"  / "0000.png").resolve())
-    high_path = str((data_dir / "high" / "0000.png").resolve())
+    high_name = "does_not_exist.png" if SIMULATE == "missing" else "0000.png"
+    high_path = str((data_dir / "high" / high_name).resolve())
 
     run_coordinator(low_path, high_path)

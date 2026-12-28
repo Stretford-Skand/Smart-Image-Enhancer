@@ -54,4 +54,5 @@ numbers are in `EXAM_PREP.md`. Docs are in `agents/agents_docs/` unless a path i
 | 5.2 | Escalation threshold, criteria order, few-shot near the line, structured handoff | `agents/hyperparam_advisor.py` (`--test`), `EXAM_PREP.md` Day 22 |
 | 4.3 | Verdict via `strict` tool_use instead of parsed text | `agents/hyperparam_advisor.py` (`submit_verdict`) |
 | 5.2 | Calculations in code (`computed` block), reasoning in the model | `agents/mcp_server.py` (`get_recent_history`) |
+| 5.3 | Structured error context, partial results, stop vs continue, coverage gap on line 1 | `agents/coordinator.py` (`--simulate network/missing`), `EXAM_PREP.md` Day 23 |
 | 5.1-5.6 | Week 5 work (Days 21-25) | `EXAM_PREP.md` Week 5 |
