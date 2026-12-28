@@ -126,7 +126,7 @@ token-counting algorithms.
 | 5.2 | Escalation and ambiguity resolution | 22 | Y |
 | 5.3 | Error propagation across multi-agent systems | 23 | Y |
 | 5.4 | Context in large codebase exploration | 25 | - |
-| 5.5 | Human review workflows, confidence calibration | 24 | - |
+| 5.5 | Human review workflows, confidence calibration | 24 | Y |
 | 5.6 | Information provenance in multi-source synthesis | 25 | - |
 
 ### Open project items
@@ -687,18 +687,78 @@ were the report; treating every tool `isError` as a subagent failure; stopping t
 when the next step is independent; error fields that contradict each other; a coverage note only at
 the end; reading more into partial results than the tools actually confirmed.
 
-#### Day 24 -- Human review and confidence calibration (5.5) `[ ]`
+#### Day 24 -- Human review and confidence calibration (5.5) `[DONE]`
+**Built:** `scripts/segment_eval.py`, step by step (offline, no API cost, images generated in memory):
+1. 100 labelled images at three noise levels (std 15 / 30 / 60; 45 / 45 / 10 images), run through
+   `best_model.pth`. Pass = PSNR of 28 dB or higher (chosen for the exercise). Aggregate only.
+2. Per-segment breakdown next to the aggregate.
+3. `estimate_noise()` -- noise estimated from the input alone, as a stand-in for confidence. The CNN
+   gives no confidence score, and PSNR needs the clean image, which a real photo doesn't have.
+4. `calibrate()` -- pass rate per estimated-noise band on 400 other labelled images; the cutoff is
+   where the pass rate first drops below 98%.
+5. Routing by cutoff, then a stratified random sample (5 per segment) of the accepted images.
+
 **Know:**
 - Aggregate accuracy (e.g. 97%) can hide a bad document type or field: break results down by segment
-  before reducing human review.
-- Stratified random sampling of high-confidence outputs measures error rates and finds new error patterns.
+  before reducing human review. Keep the segment label with every result.
+- An aggregate only holds for the mix it was measured on.
+- Stratified random sampling of high-confidence outputs measures error rates and finds new error
+  patterns. Simple random sampling follows volume, so small groups get few checks.
+- Reviewing only low-confidence outputs never finds confident-but-wrong ones.
 - Field-level confidence must be calibrated on a labelled validation set before it routes review.
-- Route low-confidence or contradictory-source cases to humans first; reviewer time is scarce.
+- **Confidence** is what the model claims; **accuracy** is how often it was right. "98% required" is
+  an accuracy rule; calibration turns it into a confidence cutoff, one per field.
+- Route low-confidence or contradictory-source cases to humans first; reviewer time is scarce. High
+  confidence never cancels a contradiction.
+- Reduce review to a sample, never to zero. Findings feed back: fix the cause, then recalibrate.
 
-**Build:** split the sample dataset by category (e.g. noise level); report PSNR/SSIM per category next
-to the aggregate; stratified sample per category.
+**Example A -- invoice reading (invented numbers):** 1,000 invoices, 97.0% correct overall.
 
-**Done when:** at least one category is visibly worse than the aggregate suggests.
+| Type | Invoices | Errors | Accuracy | Decision |
+|---|---|---|---|---|
+| Typed PDF | 700 | 4 | 99.4% | Accept, spot-check a sample |
+| Scanned | 250 | 6 | 97.6% | Route by field confidence, spot-check a sample |
+| Handwritten | 50 | 20 | 60.0% | Review all |
+
+- If handwritten grows to 300 of 1,000, the overall figure falls to about 87% with the same model.
+- Confident but wrong: a new supplier's `03/04/2026` read as 3 April instead of March 4. The random
+  sample can catch it; the confidence score can't. Fix: use the supplier's known format, else flag
+  it. Make "new supplier" its own group, because a small sample can miss a rare supplier.
+
+| Model's confidence | Total: correct | Date: correct | Date after a prompt fix |
+|---|---|---|---|
+| 95-100% | 99% | 88% | 99% |
+| 85-94% | 98% | 74% | 93% |
+| Below 85% | 81% | 52% | 70% |
+
+- With 98% accuracy required: total skips review at 85+ confidence; date is always reviewed, and at
+  95+ after the fix (so a date at 91% goes to review).
+- Stated total 1,250 but line items add up to 1,150: a person checks it, even at 97% confidence.
+- Review order: handwritten -> contradiction -> field below its cutoff -> else accept and sample.
+
+**Example B -- image model (measured):**
+
+| Segment | Images | PSNR | SSIM | Pass |
+|---|---|---|---|---|
+| ALL | 100 | 30.89 dB | 0.7752 | 90% |
+| light | 45 | 32.29 dB | 0.8857 | 100% |
+| medium | 45 | 30.96 dB | 0.7515 | 100% |
+| heavy | 10 | 24.22 dB | 0.3841 | **0%** |
+
+- Calibration: every band below an estimated noise of 40 passed 100%; 40-45 passed 32.1%; above 45,
+  0%. Cutoff: review at 40 or higher.
+- Routing: 10 to review (all 10 failures, all heavy), 90 accepted (0 failures). Sample: 0 failures
+  in 5 light and 5 medium.
+- This is cleaner than real life: noise is the only thing that varies. Blur or darkness would not
+  raise the noise estimate, so only the random sample could reveal those failures.
+- 0 failures in a sample of 5 is weak evidence; a real error-rate estimate needs a larger sample.
+
+**How they map:** invoice type = noise level; correct value = PSNR of 28 dB or higher; known answers =
+clean target image; field confidence = estimated noise (reversed: higher means less trust).
+
+**Anti-patterns:** cutting review on the aggregate alone; reviewing only low-confidence outputs;
+using a confidence score that was never calibrated; one cutoff for all fields; using the required
+accuracy as the confidence cutoff; stopping spot checks once accuracy looks good.
 
 #### Day 25 -- Codebase context, provenance, Week 5 review (5.4, 5.6) `[ ]`
 **Know (5.4):**
