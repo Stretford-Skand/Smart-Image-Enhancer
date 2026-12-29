@@ -88,8 +88,8 @@ token-counting algorithms.
 | 2 | 6-10 | Hooks, sessions, tool design, MCP | `[DONE]` |
 | 3 | 11-15 | Claude Code configuration, CI, Batch API | `[DONE]` |
 | 4 | 16-20 | Prompt engineering, structured output | `[DONE]` |
-| 5 | 21-25 | Context management and reliability (Domain 5) | `[NEXT]` |
-| 6 | 26-30 | Gap closure: uncovered task statements and v1.2 additions | `[ ]` |
+| 5 | 21-25 | Context management and reliability (Domain 5) | `[DONE]` |
+| 6 | 26-30 | Gap closure: uncovered task statements and v1.2 additions | `[NEXT]` |
 | 7 | 31-36 | Official samples, mock exams, final review | `[ ]` |
 
 ### Task statement coverage
@@ -125,9 +125,9 @@ token-counting algorithms.
 | 5.1 | Preserve critical information across long interactions | 21 | Y |
 | 5.2 | Escalation and ambiguity resolution | 22 | Y |
 | 5.3 | Error propagation across multi-agent systems | 23 | Y |
-| 5.4 | Context in large codebase exploration | 25 | - |
+| 5.4 | Context in large codebase exploration | 25 | Y |
 | 5.5 | Human review workflows, confidence calibration | 24 | Y |
-| 5.6 | Information provenance in multi-source synthesis | 25 | - |
+| 5.6 | Information provenance in multi-source synthesis | 25 | Y |
 
 ### Open project items
 - Run `agents/loop_basics.py` once (Day 1).
@@ -494,7 +494,7 @@ reviewer (raw metrics + criteria + verdict only) agreed "with reservations": val
 
 ---
 
-### Week 5 -- Context Management & Reliability (Domain 5) `[NEXT]`
+### Week 5 -- Context Management & Reliability (Domain 5) `[DONE]`
 
 #### Day 21 -- Long-interaction context (5.1) `[DONE]`
 **Built:** `agents/experiment_logger.py` (Phase 6.4), step by step:
@@ -760,7 +760,16 @@ clean target image; field confidence = estimated noise (reversed: higher means l
 using a confidence score that was never calibrated; one cutoff for all fields; using the required
 accuracy as the confidence cutoff; stopping spot checks once accuracy looks good.
 
-#### Day 25 -- Codebase context, provenance, Week 5 review (5.4, 5.6) `[ ]`
+#### Day 25 -- Codebase context, provenance, Week 5 review (5.4, 5.6) `[DONE]`
+**Built:** `agents/agents_docs/ContextMgmt_Provenance.md` and source tracking in `agents/coordinator.py`,
+step by step:
+1. Subagents return `report` + `sources` (id, tool, input, result), recorded by code.
+2. Coordinator prompt: cite a source id after every fact; "Findings" (measured) kept apart from
+   "Interpretation" (the model's reasoning).
+3. `check_citations()` -- flags unknown ids, uncited or mismatched decimals, uncited findings.
+4. `check_file_exists` description fixed (it promised "readable" but only checked existence); the
+   PSNR/SSIM tools now return their thresholds.
+
 **Know (5.4):**
 - Long sessions degrade: answers drift to "typical patterns" instead of the specific classes found earlier.
 - Scratchpad files persist key findings across context boundaries.
@@ -778,15 +787,25 @@ accuracy as the confidence cutoff; stopping spot checks once accuracy looks good
 - Separate well-established from contested findings; match the format to the content (tables for
   financial data, prose for narrative, lists for technical findings).
 
-**Build:** `agents/agents_docs/ContextMgmt_Provenance.md` -- where this project already uses
-scratchpads and the Explore subagent, and why. Add claim-source annotation to `coordinator.py`'s
-synthesis (each fact names the subagent it came from).
+**Observed (details in `ContextMgmt_Provenance.md`):**
+- A citation shows where to look, not that the claim is true: "heavily compressed" cited a real SSIM
+  result, but SSIM can't show the cause (it was noise).
+- After the Findings / Interpretation split, every finding was cited; the 4 flags were numbers
+  repeated in Interpretation without an id. Two real runs, so an observation, not proof.
+- Gap: `coordinator.py` has no state files or manifest, so a crash loses all finished results.
 
-**Practice:** 10 Domain 5 questions; trace every miss to its task statement.
+**Practice:** 8/10 on Domain 5. Both misses were 5.2 (escalation), one in each direction:
+- Customer asks for a human -> escalate **immediately**. Missed by asking for the reason first.
+- Customer is angry but doesn't ask for a human, and the issue is in scope -> **acknowledge and offer
+  to fix it**. Missed by escalating because of the anger.
+- Rule: the trigger is the **request** for a human, not the emotion. Escalate if they then ask.
+
+**Anti-patterns:** adding sources at the end; treating a cited claim as verified; mixing measurements
+and guesses; averaging conflicting figures; relying on `/compact` for exact values.
 
 ---
 
-### Week 6 -- Gap Closure `[ ]`
+### Week 6 -- Gap Closure `[NEXT]`
 
 #### Day 26 -- Agent SDK coordinator + sessions (1.3, 1.7) `[ ]`
 **Know:**

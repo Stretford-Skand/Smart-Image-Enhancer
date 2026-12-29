@@ -113,6 +113,7 @@ Step 4: Coordinator agent loop
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -152,7 +153,8 @@ def load_image_tensor(path: str) -> torch.Tensor:
 # ==============================================================================
 
 def run_agentic_loop(system_prompt: str, user_message: str, tools: list, label: str,
-                     alternatives: list = None, impact: str = None) -> str:
+                     alternatives: list = None, impact: str = None,
+                     with_sources: bool = False) -> str:
     """
     Standard agentic loop used by coordinator and both subagents.
 
@@ -163,6 +165,7 @@ def run_agentic_loop(system_prompt: str, user_message: str, tools: list, label: 
         label         : Display label for debug output e.g. '[Coordinator]'
         alternatives  : Day 23 -- recovery options this agent offers its caller on failure
         impact        : Day 23 -- what this agent's failure means for the caller's result
+        with_sources  : Day 25 -- return the report plus the tool results behind it
 
     Returns:
         The agent's final text response (stop_reason == 'end_turn'), or on
@@ -215,10 +218,20 @@ def run_agentic_loop(system_prompt: str, user_message: str, tools: list, label: 
         print(f"{label} [Iter {iteration}] stop_reason = '{response.stop_reason}'")
 
         if response.stop_reason == "end_turn":
-            return next(
+            text = next(
                 (block.text for block in response.content if hasattr(block, "text")),
                 "(no text)"
             )
+            if not with_sources:
+                return text
+            # Day 25 (5.6): the sources come from the recorded tool calls, not from
+            # the model's text, so they show what actually ran.
+            return json.dumps({
+                "status":  "ok",
+                "agent":   label.strip(" []"),
+                "report":  text,
+                "sources": attempted,
+            })
 
         if response.stop_reason == "tool_use":
             messages.append({"role": "assistant", "content": response.content})
@@ -234,7 +247,12 @@ def run_agentic_loop(system_prompt: str, user_message: str, tools: list, label: 
                     except json.JSONDecodeError:
                         parsed = {"text": result}
                     parsed = parsed if isinstance(parsed, dict) else {"value": parsed}
-                    attempted.append({"tool": block.name, "input": block.input, "result": parsed})
+                    attempted.append({
+                        "id":     f"{label.strip(' []')}#{len(attempted) + 1}",  # Day 25: citable
+                        "tool":   block.name,
+                        "input":  block.input,
+                        "result": parsed,
+                    })
                     tool_results.append({
                         "type":        "tool_result",
                         "tool_use_id": block.id,
@@ -292,13 +310,27 @@ def _get_image_info(path: str) -> dict:
         return {"isError": True, "errorCategory": "processing_error", "isRetryable": True, "context": str(e)}
 
 
+# Day 25: returned with every score, so a report that quotes a threshold can cite it.
+PSNR_THRESHOLDS = {"poor_below": 30.0, "acceptable_below": 35.0, "good_below": 40.0}
+SSIM_THRESHOLDS = {"poor_below": 0.5, "acceptable_below": 0.7, "good_below": 0.9}
+
+
+def _verdict(score: float, thresholds: dict) -> str:
+    """Return the first band whose upper limit is above the score."""
+    for band, limit in thresholds.items():
+        if score < limit:
+            return band.removesuffix("_below")
+    return "excellent"
+
+
 def _evaluate_psnr(low_path: str, high_path: str) -> dict:
     try:
         score = psnr(load_image_tensor(low_path), load_image_tensor(high_path)).item()
         return {
             "isError": False,
             "psnr_db": round(score, 4),
-            "verdict": "poor" if score < 30 else "acceptable" if score < 35 else "good" if score < 40 else "excellent",
+            "verdict": _verdict(score, PSNR_THRESHOLDS),
+            "thresholds": PSNR_THRESHOLDS,
         }
     except FileNotFoundError as e:
         return {"isError": True, "errorCategory": "not_found",        "isRetryable": False, "context": str(e)}
@@ -312,7 +344,8 @@ def _evaluate_ssim(low_path: str, high_path: str) -> dict:
         return {
             "isError": False,
             "ssim":    round(score, 4),
-            "verdict": "poor" if score < 0.5 else "acceptable" if score < 0.7 else "good" if score < 0.9 else "excellent",
+            "verdict": _verdict(score, SSIM_THRESHOLDS),
+            "thresholds": SSIM_THRESHOLDS,
         }
     except FileNotFoundError as e:
         return {"isError": True, "errorCategory": "not_found",        "isRetryable": False, "context": str(e)}
@@ -358,10 +391,11 @@ DATASET_CHECKER_TOOLS = [
     {
         "name": "check_file_exists",
         "description": (
-            "Checks whether a file exists at the given path and is readable. "
+            "Checks whether a file exists at the given path. "
             "Returns file size in bytes. "
             "Use this before loading an image to avoid processing errors. "
-            "Do NOT use this to read or analyse image content."
+            "Does NOT open the file, so it does not show that the image is readable: "
+            "use get_image_info for that."
         ),
         "input_schema": {
             "type": "object",
@@ -411,6 +445,7 @@ def run_dataset_checker(low_path: str, high_path: str) -> str:
         ),
         tools=DATASET_CHECKER_TOOLS,
         label="  [DatasetChecker]",
+        with_sources=True,
         alternatives=[
             "continue with model evaluation only and report the dataset check as a coverage gap",
         ],
@@ -480,6 +515,7 @@ def run_model_evaluator(low_path: str, high_path: str) -> str:
         ),
         tools=MODEL_EVALUATOR_TOOLS,
         label="  [ModelEvaluator]",
+        with_sources=True,
         alternatives=[
             "report dataset validity only, with no quality verdict",
         ],
@@ -551,7 +587,20 @@ Subagent failures (a result with "status": "error"):
 - Never fill a gap with a guess. Use "partial_results" for what was
   confirmed before the failure, and say plainly what was not checked.
 
+Sources (every subagent result carries "sources", or "partial_results" if it failed):
+- After every fact, cite the id of the tool result that shows it, in square
+  brackets, e.g. [ModelEvaluator#1]. Use only ids you were given.
+- Cite a source only if its "result" shows the fact. The subagent's "report"
+  is its own wording, not evidence.
+- If the report states something that no source shows, call it "unconfirmed"
+  and do not cite anything for it.
+
 Final report:
+- Put what the tools showed under "## Findings": bullets only, one fact per
+  bullet, each with its source id.
+- Put your own reasoning under "## Interpretation": likely causes, and what the
+  findings mean for training. The reader must be able to tell that no tool
+  measured it, so word it as a possibility ("may", "suggests").
 - If ANY subagent is UNAVAILABLE, code adds a "COVERAGE GAP:" line above
   your report. Do not write that line yourself, but make your verdict
   consistent with it: do not state the verdict as if all checks passed.
@@ -564,6 +613,54 @@ Final report:
   what was confirmed before the failure, and what was not checked. State
   which subagents the verdict is based on.
 """.strip()
+
+
+def check_citations(report: str) -> list:
+    """
+    Day 25 (5.6): compare the report's citations with the recorded tool results.
+
+    Finds unknown source ids, decimal numbers that are uncited or do not match the
+    cited result, and lines under "Findings" that cite nothing.
+
+    It can't tell whether a sentence means what its source shows
+    ("readable" citing a file-exists check passes), and it skips whole numbers.
+    """
+    sources = {
+        s["id"]: s["result"]
+        for last in SUBAGENT_LAST.values()
+        for s in last.get("sources") or last.get("partial_results") or []
+    }
+    problems = []
+    findings_level = 0      # heading level of "Findings" while inside it, else 0
+    has_findings = False
+    for line in report.splitlines():
+        heading = re.match(r"(#+)\s*(.+)", line)
+        if heading:
+            level = len(heading[1])
+            if heading[2].strip(" *:").lower() == "findings":
+                findings_level, has_findings = level, True
+            elif level <= findings_level:
+                findings_level = 0
+            continue
+        cited = re.findall(r"\w+#\d+", line)
+        problems += [f"unknown source {c}: {line.strip()}" for c in cited if c not in sources]
+        values = []
+        for c in cited:
+            result = sources.get(c, {})
+            values += [*result.values(), *result.get("thresholds", {}).values()]
+        values = [v for v in values if isinstance(v, float)]
+        numbers = re.findall(r"\d+\.\d+", line)
+        if findings_level and not cited and not numbers and re.search(r"\w", line):
+            problems.append(f"finding has no source: {line.strip()}")
+        for number in numbers:
+            places = len(number.split(".")[1])
+            if not cited:
+                problems.append(f"{number} has no source: {line.strip()}")
+            elif not any(f"{v:.{places}f}" == number for v in values):
+                problems.append(f"{number} is not in the cited source: {line.strip()}")
+    if not has_findings:
+        problems.append("the report has no Findings section")
+    return problems
 
 
 def run_coordinator(low_path: str, high_path: str) -> str:
@@ -582,6 +679,12 @@ def run_coordinator(low_path: str, high_path: str) -> str:
         tools=COORDINATOR_TOOLS,
         label="[Coordinator]",
     )
+
+    # Day 25: problems go above the report, where they can't be missed.
+    problems = check_citations(result)
+    print(f"\nCitation check: {len(problems)} problem(s)")
+    if problems:
+        result = "CITATION PROBLEMS:\n" + "\n".join(f"- {p}" for p in problems) + f"\n\n{result}"
 
     # Day 23: the gap line is built by CODE from the subagents' own structured
     # errors, so it is always line 1 -- the model cannot forget or move it.

@@ -56,4 +56,6 @@ numbers are in `EXAM_PREP.md`. Docs are in `agents/agents_docs/` unless a path i
 | 5.2 | Calculations in code (`computed` block), reasoning in the model | `agents/mcp_server.py` (`get_recent_history`) |
 | 5.3 | Structured error context, partial results, stop vs continue, coverage gap on line 1 | `agents/coordinator.py` (`--simulate network/missing`), `EXAM_PREP.md` Day 23 |
 | 5.5 | Per-segment accuracy, calibration, review cutoff, stratified sampling | `scripts/segment_eval.py`, `EXAM_PREP.md` Day 24 |
+| 5.4 | Scratchpad, Explore, state files + manifest | `ContextMgmt_Provenance.md` |
+| 5.6 | Claim-source mapping, citation check, findings vs interpretation | `agents/coordinator.py` (`check_citations()`), `ContextMgmt_Provenance.md` |
 | 5.1-5.6 | Week 5 work (Days 21-25) | `EXAM_PREP.md` Week 5 |
