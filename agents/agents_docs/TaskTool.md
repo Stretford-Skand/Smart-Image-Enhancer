@@ -1,8 +1,7 @@
 # The `Task` Tool (Claude Agent SDK)
 
-Not yet built in this project -- `coordinator.py` uses the raw Messages API, not the
-Agent SDK. Covered here as background for the CCA exam, using `coordinator.py` as the
-reference architecture for what the SDK automates.
+Built in `agents/sdk_coordinator.py` (Day 26, see `AgentSDK.md`). This file uses `coordinator.py`,
+which runs on the raw Messages API, as the reference for what the SDK automates.
 
 ---
 
@@ -21,7 +20,11 @@ tool called `Task` that does this for you. Claude calls:
 Task(description="...", prompt="...", subagent_type="...")
 ```
 
-(Newer Claude Code and Agent SDK versions name this tool `Agent`; the exam guide calls it `Task`.)
+**Naming:** Claude Code 2.1.63 renamed this tool to `Agent`. The exam guide (v1.2, December 2026) still
+calls it `Task`, so answer `Task` on the exam and write `Agent` in new code. Existing `Task(...)`
+references in settings and agent definitions still work as aliases. In SDK messages, `tool_use` blocks
+say `"Agent"` but the `system:init` tools list says `"Task"`, so match both when detecting a spawn.
+
 The harness runs the entire subagent loop internally -- spins up a fresh Claude
 instance with its own system prompt and tool allowlist, runs it to completion, and
 returns only the final result. You do not write a `run_agentic_loop` equivalent;
@@ -40,6 +43,10 @@ the SDK owns it.
 
 > **CCA rule:** A coordinator cannot spawn subagents unless `'Task'` is in its
 > `allowedTools`. This is a capability gate, not a suggestion.
+
+That is the exam's rule. In the current SDK, `allowedTools` is a list of pre-approved tools: an
+unlisted tool still exists, but its calls need approval from another step (permission mode, a settings
+rule or the `canUseTool` callback).
 
 This mirrors `coordinator.py` directly: if `delegate_to_dataset_checker` were never
 added to `COORDINATOR_TOOLS` ([coordinator.py:421-456](../coordinator.py#L421-L456)),

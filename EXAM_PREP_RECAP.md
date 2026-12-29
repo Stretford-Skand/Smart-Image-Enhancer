@@ -11,9 +11,11 @@ numbers are in `EXAM_PREP.md`. Docs are in `agents/agents_docs/` unless a path i
 | 1.1 | Real tools, parallel tool calls (model-parallel vs Python-sequential execution) | `agents/image_eval_loop.py`, `notable_points.md` |
 | 1.2, 1.3 | Coordinator + subagents, context isolation, hub-and-spoke | `agents/coordinator.py`, `coordinator_BD.md` |
 | 1.3 | Agent SDK `Task` tool, `allowedTools` capability gate | `TaskTool.md` |
+| 1.3 | `AgentDefinition`, parallel spawning, `tools` vs `allowed_tools`, `@tool` handlers | `AgentSDK.md`, `agents/sdk_coordinator.py` |
 | 1.5 | Hooks (Claude Code level) | `Hooks.md`, `.claude/settings.json`, `agents/hook_guard_path.py`, `agents/hook_logger.py` |
 | 1.6 | Prompt chaining vs dynamic decomposition | `TaskDecomposition.md` |
 | 1.7 | Resume, continue, fork | `Session.md`, `agents/session_demo.py` |
+| 1.7 | Agent SDK `resume` and `fork_session` | `AgentSDK.md`, `agents/sdk_coordinator.py` (`--session`, `--fork`) |
 
 ## Domain 2 -- Tool Design & MCP Integration (18%)
 

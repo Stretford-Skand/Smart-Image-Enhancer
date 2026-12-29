@@ -100,11 +100,11 @@ token-counting algorithms.
 |---|---|---|---|
 | 1.1 | Agentic loops for autonomous task execution | 1, 2 | Y |
 | 1.2 | Multi-agent systems with coordinator-subagent patterns | 3, 4 | Y |
-| 1.3 | Subagent invocation, context passing, spawning | 3, 4 -> 26 | ~ Agent SDK `AgentDefinition` / `Task` not built |
+| 1.3 | Subagent invocation, context passing, spawning | 3, 4, 26 | Y |
 | 1.4 | Multi-step workflows with enforcement and handoff | 27 | - |
 | 1.5 | Agent SDK hooks for tool call interception and data normalisation | 6 -> 27 | ~ Claude Code hooks only |
 | 1.6 | Task decomposition strategies | 20 | Y |
-| 1.7 | Session state, resumption, forking | 7 -> 26 | ~ named sessions, stale context |
+| 1.7 | Session state, resumption, forking | 7, 26 | Y |
 | 2.1 | Tool interfaces with clear descriptions and boundaries | 8, 20 | Y |
 | 2.2 | Structured error responses for MCP tools | 8, 9 | Y |
 | 2.3 | Distribute tools across agents, configure `tool_choice` | 17 -> 28 | ~ tool distribution |
@@ -807,11 +807,21 @@ and guesses; averaging conflicting figures; relying on `/compact` for exact valu
 
 ### Week 6 -- Gap Closure `[NEXT]`
 
-#### Day 26 -- Agent SDK coordinator + sessions (1.3, 1.7) `[ ]`
+#### Day 26 -- Agent SDK coordinator + sessions (1.3, 1.7) `[DONE]`
+**Built:** `agents/sdk_coordinator.py` and `agents/agents_docs/AgentSDK.md`, step by step:
+1. Image tools from `coordinator.py` wrapped with `@tool`, served by an in-process MCP server.
+2. Two `AgentDefinition`s, each limited to its own tools.
+3. Coordinator with a goal-based prompt, spawning both subagents in one response.
+4. `--ask` with `--session` (resume) and `--fork`.
+
 **Know:**
 - `AgentDefinition`: description, system prompt and tool restrictions per subagent type.
-- `"Task"` in the coordinator's `allowedTools` is required to spawn subagents (newer SDK versions name
-  the tool `Agent`; the exam says `Task`).
+- Exam answer (guide v1.2, Dec 2026): `allowedTools` must include `"Task"` for a coordinator to invoke
+  subagents.
+- Code today: the tool was renamed `Agent` in Claude Code 2.1.63. Write `"Agent"` in `allowed_tools`;
+  `Task` still works as an alias in settings and agent definitions. `tool_use` blocks say `"Agent"`,
+  the `system:init` tools list still says `"Task"`, so match both when detecting a spawn.
+- In the current SDK `allowed_tools` pre-approves tools; it does not define which tools exist.
 - Subagents share no memory between invocations: pass prior findings in full in the prompt, with
   content separated from metadata (source, document, page).
 - Coordinator prompts state goals and quality criteria, not step-by-step procedures.
@@ -821,8 +831,20 @@ and guesses; averaging conflicting figures; relying on `/compact` for exact valu
   baseline; after files change, tell the resumed agent what changed; if earlier tool results are
   stale, a new session with a structured summary beats resuming.
 
-**Build:** `agents/sdk_coordinator.py` -- `coordinator.py` rebuilt on the Claude Agent SDK with two
-`AgentDefinition`s, parallel spawning, explicit context passing. Resume it by session, then fork it.
+**Observed (details in `AgentSDK.md`; 4 Haiku runs, $0.0157 in total):**
+- Both `Agent` calls had the same message id, so they were spawned in parallel.
+- The coordinator left the image tools to its subagents, but only the prompt stopped it. Day 27 adds a gate.
+- Two forks got new ids; the resumed original kept its id and knew nothing about them.
+- `setting_sources=[]` did not keep auto-memory out. It is now switched off in `env`, not yet
+  confirmed with a live run.
+- Gap: iterative refinement was discussed, not built.
+
+**Practice:** 4/4 on 1.3 and 1.7. On the 5.2 re-check, the first two were missed (same swap as Day 25)
+and the next two were right. Look for the words asking for a human, not the tone.
+
+**Anti-patterns:** agent names in `allowedTools` instead of `Task`; "the pair we just checked" in a
+subagent prompt; one `Task` call per response for independent work; forking after one idea has already
+been discussed; resuming without saying which files changed.
 
 #### Day 27 -- Enforcement, hooks, handoff (1.4, 1.5) `[ ]`
 **Know:**
