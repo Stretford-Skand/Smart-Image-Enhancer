@@ -333,7 +333,7 @@ stderr becomes the error message Claude receives.
 
 - Hooks = **deterministic**; prompts = **probabilistic** — critical rules always use hooks
 - Hooks cover the whole lifecycle, not just tools: `UserPromptSubmit`, `SessionStart/End`, `Stop`, `SubagentStop`, `PreCompact`, `InstructionsLoaded`, etc.
-- `PreToolUse` can **block** (exit code **2**, reason on stderr); `PostToolUse` can only **observe**
+- `PreToolUse` can **block** (exit code **2**, reason on stderr); `PostToolUse` cannot (in the Agent SDK it can also replace the result, see `AgentSDK.md` section 7)
 - Exit 1 is a non-blocking error — the action still proceeds
 - A blocked `PreToolUse` call surfaces as a **tool error** in the loop — not a crash
 - Hook matchers: `"*"` for all tools; an exact name or `"Edit|Write"` list; a regex such as `"mcp__.*"`

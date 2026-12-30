@@ -1,6 +1,6 @@
 # Claude Agent SDK
 
-Day 26, task statements 1.3 and 1.7. Code: `agents/sdk_coordinator.py`, which rebuilds
+Days 26-27, task statements 1.3, 1.4, 1.5 and 1.7. Code: `agents/sdk_coordinator.py`, which rebuilds
 `agents/coordinator.py`. For spawning subagents, see `TaskTool.md`.
 
 ---
@@ -140,3 +140,64 @@ no improvement ideas had been discussed. Each run cost under $0.005.
 **Isolation trap:** the resumed session also quoted this project's memory notes, although
 `setting_sources=[]` was set. That option did not keep auto-memory out, so
 `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` is now set in `env`. Not yet confirmed with a live run.
+
+---
+
+## 7. Hooks: rules that code enforces
+
+In Claude Code a hook is a shell command. In the Agent SDK it is an async Python function, connected to
+tools by a `HookMatcher` and passed in `ClaudeAgentOptions(hooks=...)`.
+
+| Our hook | Event | What it does |
+|---|---|---|
+| `require_verified_pair` | `PreToolUse` | Denies PSNR/SSIM until both images are verified with the same size |
+| `record_verified_image` | `PostToolUse` | Stores the size of each image that was read; the gate checks this record |
+| `limit_training` | `PreToolUse` | Denies more than 50 epochs in total and redirects to a human |
+| `normalise_run` | `PostToolUse` | Converts times and statuses to one format |
+
+**Which event?** `PreToolUse` sees only the inputs, and can stop the call. `PostToolUse` sees the result,
+and can replace it before Claude reads it.
+
+### What a hook returns
+
+| Return | Meaning |
+|---|---|
+| `{}` | No objection |
+| `permissionDecision: "deny"` + `permissionDecisionReason` | The call is blocked and the agent reads the reason |
+| `updatedToolOutput` | Claude reads this instead of the original result |
+
+All but `{}` go inside `hookSpecificOutput`, together with `hookEventName`.
+
+### Writing a useful denial reason
+
+| Part | Example |
+|---|---|
+| What was blocked, and why | "200 epochs requested, 0 already approved, limit 50 in total" |
+| What not to do | "Do not reduce or split the request" |
+| Where to go instead | "Call escalate_to_human, then tell the user it awaits approval" |
+
+The reason goes to the agent that made the call. A blocked subagent can only act on it with its own tools.
+
+### Traps
+
+- **A crashed hook lets the call through by default.** Set `on_failure="block"` on a gate.
+- **Check the total, not each call.** Otherwise 200 epochs pass as 4 x 50.
+- **Check a recorded fact, not Claude's word.** Claude saying "I verified it" proves nothing.
+- **A gate stops the tool call, not the text.** Claude could still write an invented score.
+- **Don't guess when converting.** A time without a timezone is reported as unknown, not assumed to be UTC.
+- **Our records live in memory.** They reset when the script starts, so a real limit must be saved.
+
+### Structured handoff
+
+The human can't see the conversation, so every field is required by the tool's schema.
+
+| Exam (refund) | Ours (training) | Filled in by |
+|---|---|---|
+| Customer ID | `request_id` | Code, so it can't be invented |
+| Root cause | `root_cause`: the user's reason, not why it was blocked | Claude |
+| Amount | `requested_epochs` | Claude |
+| Recommended action | `recommended_action` | Claude |
+| - | `user_request` | Claude |
+| - | `epoch_limit`, `epochs_already_approved` | Code |
+
+A schema guarantees that the fields are there, not that they are true.

@@ -12,6 +12,8 @@ numbers are in `EXAM_PREP.md`. Docs are in `agents/agents_docs/` unless a path i
 | 1.2, 1.3 | Coordinator + subagents, context isolation, hub-and-spoke | `agents/coordinator.py`, `coordinator_BD.md` |
 | 1.3 | Agent SDK `Task` tool, `allowedTools` capability gate | `TaskTool.md` |
 | 1.3 | `AgentDefinition`, parallel spawning, `tools` vs `allowed_tools`, `@tool` handlers | `AgentSDK.md`, `agents/sdk_coordinator.py` |
+| 1.4 | Prerequisite gate, threshold block with redirect, structured handoff | `AgentSDK.md` section 7, `agents/sdk_coordinator.py` |
+| 1.5 | Agent SDK hooks: deny with a reason, normalise results | `AgentSDK.md` section 7, `agents/sdk_coordinator.py` |
 | 1.5 | Hooks (Claude Code level) | `Hooks.md`, `.claude/settings.json`, `agents/hook_guard_path.py`, `agents/hook_logger.py` |
 | 1.6 | Prompt chaining vs dynamic decomposition | `TaskDecomposition.md` |
 | 1.7 | Resume, continue, fork | `Session.md`, `agents/session_demo.py` |

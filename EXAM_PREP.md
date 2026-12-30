@@ -101,8 +101,8 @@ token-counting algorithms.
 | 1.1 | Agentic loops for autonomous task execution | 1, 2 | Y |
 | 1.2 | Multi-agent systems with coordinator-subagent patterns | 3, 4 | Y |
 | 1.3 | Subagent invocation, context passing, spawning | 3, 4, 26 | Y |
-| 1.4 | Multi-step workflows with enforcement and handoff | 27 | - |
-| 1.5 | Agent SDK hooks for tool call interception and data normalisation | 6 -> 27 | ~ Claude Code hooks only |
+| 1.4 | Multi-step workflows with enforcement and handoff | 27 | Y |
+| 1.5 | Agent SDK hooks for tool call interception and data normalisation | 6, 27 | Y |
 | 1.6 | Task decomposition strategies | 20 | Y |
 | 1.7 | Session state, resumption, forking | 7, 26 | Y |
 | 2.1 | Tool interfaces with clear descriptions and boundaries | 8, 20 | Y |
@@ -833,7 +833,7 @@ and guesses; averaging conflicting figures; relying on `/compact` for exact valu
 
 **Observed (details in `AgentSDK.md`; 4 Haiku runs, $0.0157 in total):**
 - Both `Agent` calls had the same message id, so they were spawned in parallel.
-- The coordinator left the image tools to its subagents, but only the prompt stopped it. Day 27 adds a gate.
+- The coordinator left the image tools to its subagents, but only the prompt stopped it.
 - Two forks got new ids; the resumed original kept its id and knew nothing about them.
 - `setting_sources=[]` did not keep auto-memory out. It is now switched off in `env`, not yet
   confirmed with a live run.
@@ -846,7 +846,14 @@ and the next two were right. Look for the words asking for a human, not the tone
 subagent prompt; one `Task` call per response for independent work; forking after one idea has already
 been discussed; resuming without saying which files changed.
 
-#### Day 27 -- Enforcement, hooks, handoff (1.4, 1.5) `[ ]`
+#### Day 27 -- Enforcement, hooks, handoff (1.4, 1.5) `[DONE]`
+**Built:** in `agents/sdk_coordinator.py`, step by step (reference: `AgentSDK.md` section 7):
+1. Prerequisite gate (`PreToolUse`): no PSNR/SSIM until both images are verified with the same size.
+2. Recorder (`PostToolUse`) that stores what the Dataset Checker really read; the gate uses only that.
+3. Threshold block (`PreToolUse`): over 50 epochs in total is denied and redirected to `escalate_to_human`.
+4. Structured handoff: required fields from Claude, plus the ID and limits added by code.
+5. Normaliser (`PostToolUse`): Unix/ISO times and exit codes become UTC and `success`/`failed`.
+
 **Know:**
 - Prompt instructions have a non-zero failure rate. When order must be guaranteed (identity check
   before a refund), use a programmatic prerequisite gate.
@@ -859,9 +866,25 @@ been discussed; resuming without saying which files changed.
 - Multi-concern requests: split into items, investigate in parallel with shared context, synthesise
   one resolution.
 
-**Build:** in `sdk_coordinator.py`, add a gate that blocks model evaluation until the Dataset Checker
-has verified the pair; a threshold block that redirects to an escalation path; a `PostToolUse` hook
-that normalises timestamps/status values; a structured handoff summary.
+- A denial reason says three things: what was blocked and why, what not to do (reduce, split), and where
+  to go instead. The agent must also have the escalation tool.
+- Root cause = the customer's underlying problem (item arrived damaged), not the rule that blocked the agent.
+- One blocked item does not stop the others in a multi-concern request.
+
+**Observed (3 Haiku runs, $0.0060 in total):**
+- Hooks set on the coordinator also ran for the subagents' tool calls.
+- 200 epochs: denied, then Claude escalated without trying a smaller run. Only the denial is guaranteed.
+- `updatedToolOutput` replaced the result: Claude read the converted values.
+- Three-part request: two status checks in parallel, then training (denied), escalation, one combined answer.
+- `background=False` did not make the coordinator wait for its subagents; cause not known.
+- Gaps: the pair gate's denial is tested offline only; a human's approval is not stored, so a retry
+  after approval would still be denied.
+
+**Practice:** 4/4 on 1.4 and 1.5.
+
+**Anti-patterns:** a stronger prompt or few-shot examples where the order must be guaranteed; spawning
+dependent subagents in one response; "Blocked: over the limit" with no next step; running 50 epochs when
+200 were asked for; handing over the full transcript or a free-text note.
 
 #### Day 28 -- Tool distribution, MCP resources, built-in tools (2.3, 2.4, 2.5) `[ ]`
 **Know:**
